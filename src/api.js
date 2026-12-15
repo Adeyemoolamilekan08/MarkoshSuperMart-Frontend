@@ -15,10 +15,18 @@ api.interceptors.response.use(
       localStorage.clear();
       window.location.href = '/login';
     }
+    // No answer, or a gateway error: ask the status banner to find out which part is down.
+    if (!err.response || err.response.status >= 500) window.dispatchEvent(new Event('markosh:server-error'));
     return Promise.reject(err);
   }
 );
 
 export const naira = (n) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(n || 0);
-export const errorText = (e) => e.response?.data?.errors ? Object.values(e.response.data.errors).flat()[0] : e.response?.data?.message || 'Something went wrong.';
+export const errorText = (e) => {
+  if (e.response?.data?.errors) return Object.values(e.response.data.errors).flat()[0];
+  if (!e.response || (e.response.status >= 500 && typeof e.response.data !== 'object')) {
+    return 'Cannot reach the Markosh server. The red message at the top of the screen says what is wrong and what to do.';
+  }
+  return e.response?.data?.message || 'Something went wrong.';
+};
 export const getUser = () => JSON.parse(localStorage.getItem('user') || 'null');

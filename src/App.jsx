@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { getUser } from './api';
 import Layout from './Layout.jsx';
+import { SystemStatus } from './health.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Pos from './pages/Pos.jsx';
@@ -26,6 +27,8 @@ const only = (roles, page) => <Guard roles={roles}>{page}</Guard>;
 export default function App() {
   const user = getUser();
   return (
+    <>
+    <SystemStatus />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Guard><Layout /></Guard>}>
@@ -42,5 +45,6 @@ export default function App() {
         <Route path="settings" element={only(['owner'], <Settings />)} />
       </Route>
     </Routes>
+    </>
   );
 }
