@@ -4,6 +4,7 @@ import { BarChart3, Eye, EyeOff, Lock, Mail, MapPin, PackageCheck, ShoppingCart,
 import { api, errorText } from '../api';
 import { brand } from '../brand';
 import { refreshProducts } from '../sync';
+import { InstallButton } from '../install';
 
 const points = [
   [ShoppingCart, 'Fast checkout', 'Sell, take payment and print receipts in a few taps.'],
@@ -100,7 +101,8 @@ export default function Login() {
             </label>
             <button className="btn w-full py-2.5" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
           </form>
-          <p className="mt-6 text-center text-xs text-slate-400">Authorised staff only. {brand.name}.</p>
+          <div className="mt-4 flex justify-center"><InstallButton label="Install desktop app" /></div>
+          <p className="mt-4 text-center text-xs text-slate-400">Authorised staff only. {brand.name}.</p>
         </div>
       </main>
     </div>

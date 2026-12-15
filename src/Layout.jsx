@@ -6,6 +6,7 @@ import { api, getUser } from './api';
 import { db } from './db';
 import { syncPending, useOnline } from './sync';
 import { brand } from './brand';
+import { InstallButton } from './install';
 
 const nav = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['owner', 'manager'] },
@@ -71,7 +72,8 @@ export default function Layout() {
           <button className="btn-ghost" onClick={syncPending} disabled={!online}>
             <RefreshCw size={14} /> {pending > 0 ? `Sync (${pending} pending)` : 'Synced'}
           </button>
-                    <button className="btn-ghost" onClick={logout}><LogOut size={14} /></button>
+          <InstallButton />
+          <button className="btn-ghost" onClick={logout}><LogOut size={14} /></button>
         </header>
         <main className="flex-1 p-4"><Outlet /></main>
       </div>
