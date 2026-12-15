@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { getUser } from './api';
 import Layout from './Layout.jsx';
 import { SystemStatus } from './health.jsx';
+import { UpdatePrompt } from './update.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Pos from './pages/Pos.jsx';
@@ -29,6 +30,7 @@ export default function App() {
   return (
     <>
     <SystemStatus />
+    <UpdatePrompt />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Guard><Layout /></Guard>}>

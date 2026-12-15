@@ -8,7 +8,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': a new version waits until staff press "Update now" (see src/update.jsx).
+      registerType: 'prompt',
       devOptions: { enabled: true },
       manifest: {
         name: 'Markosh Super Mart',
