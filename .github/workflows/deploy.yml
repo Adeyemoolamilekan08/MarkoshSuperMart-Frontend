@@ -1,0 +1,92 @@
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      VITE_STORE_PHONE: ${{ vars.VITE_STORE_PHONE }}
+
+    steps:
+      - name: Check required settings
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for name in SSH_HOST SSH_PORT SSH_USER SSH_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then echo "::error title=Missing secret::$name is not set. Add it under Settings > Secrets and variables > Actions > Secrets."; missing=1; fi
+          done
+          for name in DEPLOY_PATH VITE_API_URL; do
+            if [ -z "${!name}" ]; then echo "::error title=Missing variable::$name is not set. Add it under Settings > Secrets and variables > Actions > Variables."; missing=1; fi
+          done
+          case "$VITE_API_URL" in
+            ""|https://*/api) ;;
+            *) echo "::error title=Bad VITE_API_URL::VITE_API_URL must look like https://api.yourdomain.com/api (https, ending in /api). It is: $VITE_API_URL"; missing=1 ;;
+          esac
+          exit $missing
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          if [ ! -s ~/.ssh/known_hosts ]; then
+            echo "::error title=Server unreachable::Could not reach $SSH_HOST on port $SSH_PORT. Check SSH_HOST and SSH_PORT, and that SSH access is enabled in cPanel."
+            exit 1
+          fi
+          cat >> ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName $SSH_HOST
+            Port $SSH_PORT
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            ServerAliveInterval 30
+          EOF
+          if ! ssh -o BatchMode=yes deploy-target 'echo connected'; then
+            echo "::error title=SSH login refused::The server rejected the deploy key. In cPanel > SSH Access > Manage SSH Keys, check the markosh_deploy key is imported AND authorized, and that SSH_USER is the cPanel username."
+            exit 1
+          fi
+
+      - name: Upload the site
+        run: |
+          ssh deploy-target "mkdir -p '$DEPLOY_PATH'"
+          # Files are added and replaced, never deleted, so anything else in the folder
+          # (cPanel's .well-known for SSL, cgi-bin, ...) is left alone.
+          rsync -rlz --chmod=D755,F644 dist/ "deploy-target:$DEPLOY_PATH/"
+          # Old build files are cleared only inside assets/, which belongs to this app alone.
+          rsync -rlz --delete --chmod=D755,F644 dist/assets/ "deploy-target:$DEPLOY_PATH/assets/"
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

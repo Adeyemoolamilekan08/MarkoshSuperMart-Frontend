@@ -28,7 +28,28 @@ const problems = {
   },
 };
 
+// On the live site there is no desktop launcher, so the advice is different.
+const hostedProblems = {
+  backend: {
+    title: 'The Markosh server is not answering',
+    what: 'The app is open, but the online server cannot be reached, so you cannot sign in, load products or save changes.',
+    fix: 'Check the internet connection, then press Check again. If it keeps happening, the server may be down: contact the administrator.',
+  },
+  database: {
+    title: "The server's database is not responding",
+    what: 'The online server is up but cannot reach its database, so no data can be read or saved.',
+    fix: 'Contact the administrator. The database can be checked in cPanel > MySQL Databases.',
+  },
+  unknown: {
+    title: 'The Markosh server returned an error',
+    what: 'The server answered, but not with what the app expected.',
+    fix: 'Press Check again in a minute. If it keeps happening, contact the administrator.',
+  },
+};
+
 export async function checkHealth() {
+  // On the live site, no internet is shown by the Offline badge and the app keeps working offline: no alarm needed.
+  if (!viaProxy && !navigator.onLine) return { ok: true };
   let res;
   try {
     res = await fetch(`${base}/health`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
@@ -73,7 +94,8 @@ export function SystemStatus() {
   }, [run, status.ok]);
 
   if (status.ok) return null;
-  const p = problems[status.part] || problems.unknown;
+  const set = viaProxy ? problems : hostedProblems;
+  const p = set[status.part] || set.unknown;
   return (
     <div role="alert" className="sticky top-0 z-50 border-b border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
       <div className="mx-auto flex max-w-5xl gap-3">
