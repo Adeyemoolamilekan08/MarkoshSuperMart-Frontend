@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { api, getUser, naira } from '../api';
+import { api, can, naira } from '../api';
 import { db } from '../db';
 import { syncPending } from '../sync';
 
@@ -8,7 +8,7 @@ const badge = { pending: 'bg-amber-100 text-amber-800', failed: 'bg-red-100 text
 
 export default function Sales() {
   const [tick, setTick] = useState(0);
-  const canRefund = getUser().role !== 'cashier';
+  const canRefund = can('sales.refund');
   const refund = async (s) => {
     const reason = window.prompt(`Refund ${s.receipt_no}? Enter a reason:`);
     if (!reason) return;

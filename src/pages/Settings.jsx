@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, errorText } from '../api';
 import { Field } from '../ui';
 
-const fields = [['store_name', 'Supermarket name'], ['store_address', 'Business address'], ['store_phone', 'Phone number'], ['receipt_footer', 'Receipt footer']];
+const fields = [['store_name', 'Supermarket name'], ['store_address', 'Business address'], ['store_phone', 'Phone number'], ['receipt_footer', 'Receipt footer'], ['expiry_alert_days', 'Warn about expiry this many days ahead (default 30)']];
 
 export default function Settings() {
   const [form, setForm] = useState({});

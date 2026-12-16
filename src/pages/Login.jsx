@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarChart3, Eye, EyeOff, Lock, Mail, MapPin, PackageCheck, ShoppingCart, WifiOff } from 'lucide-react';
-import { api, errorText } from '../api';
+import { api, errorText, initBranch } from '../api';
 import { brand } from '../brand';
 import { refreshProducts } from '../sync';
-import { InstallButton } from '../install';
 
 const points = [
   [ShoppingCart, 'Fast checkout', 'Sell, take payment and print receipts in a few taps.'],
@@ -34,8 +33,9 @@ export default function Login() {
       const { data } = await api.post('/login', form);
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
+      initBranch(data.user);
       await refreshProducts();
-      navigate(data.user.role === 'cashier' ? '/pos' : '/');
+      navigate(data.user.permissions.includes('dashboard.view') ? '/' : '/pos');
     } catch (err) {
       setError(navigator.onLine ? errorText(err) : 'You need an internet connection for the first login.');
     } finally {
@@ -101,8 +101,7 @@ export default function Login() {
             </label>
             <button className="btn w-full py-2.5" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
           </form>
-          <div className="mt-4 flex justify-center"><InstallButton label="Install desktop app" /></div>
-          <p className="mt-4 text-center text-xs text-slate-400">Authorised staff only. {brand.name}.</p>
+          <p className="mt-6 text-center text-xs text-slate-400">Authorised staff only. {brand.name}.</p>
         </div>
       </main>
     </div>

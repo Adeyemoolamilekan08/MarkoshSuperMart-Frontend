@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Minus, Plus, Printer, Search, Trash2, X } from 'lucide-react';
-import { getUser, naira } from '../api';
+import { can, getBranch, getUser, naira } from '../api';
 import { db } from '../db';
 import { recordSale } from '../sync';
 import { brand } from '../brand';
@@ -21,7 +21,8 @@ export default function Pos() {
   const products = useLiveQuery(() => db.products.toArray(), [], []);
   const shown = products.filter((p) => `${p.name} ${p.sku}`.toLowerCase().includes(q.toLowerCase())).slice(0, 60);
 
-  const canDiscount = user.role !== 'cashier';
+  const canDiscount = can('discount.apply');
+  const branch = getBranch();
   const subtotal = cart.reduce((s, i) => s + i.selling_price * i.qty, 0);
   const disc = canDiscount ? Math.min(Number(discount) || 0, subtotal) : 0;
   const total = subtotal - disc;
@@ -118,7 +119,7 @@ function ReceiptModal({ r, onClose }) {
         </div>
         <div id="receipt" style={{ width }} className="mx-auto font-mono text-[11px] leading-tight">
           <p className="text-center text-sm font-bold">{S.store_name || brand.name}</p>
-          <p className="text-center">{S.store_address || brand.address}</p>
+          <p className="text-center">{branch ? `${branch.name} branch${branch.address ? ' - ' + branch.address : ''}` : (S.store_address || brand.address)}</p>
           <p className="text-center">{S.store_phone || import.meta.env.VITE_STORE_PHONE}</p>
           <hr className="my-1 border-dashed" />
           <p>Receipt: {r.receipt_no || `LOCAL-${r.uuid.slice(0, 8).toUpperCase()}`}</p>

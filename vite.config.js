@@ -8,15 +8,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // 'prompt': a new version waits until staff press "Update now" (see src/update.jsx).
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       devOptions: { enabled: true },
       manifest: {
         name: 'Markosh Super Mart',
         short_name: 'Markosh',
-        description: 'Markosh Super Mart store system: POS, stock, sales and reports.',
-        id: '/',
-        scope: '/',
         start_url: '/',
         display: 'standalone',
         background_color: '#ffffff',
