@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { api, errorText } from '../api';
 import { Field, Modal, Table } from '../ui';
 
-const blank = { code: '', name: '', state: '', address: '', phone: '', receipt_prefix: '' };
+const blank = { code: '', name: '', state: '', address: '', phone: '', receipt_prefix: '', receipt_name: '' };
 
 export default function Branches() {
   const [rows, setRows] = useState([]);
@@ -40,6 +40,7 @@ export default function Branches() {
             <Field label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             <Field label="State" value={form.state ?? ''} onChange={(e) => setForm({ ...form, state: e.target.value })} />
             <Field label="Address (printed on receipts)" value={form.address ?? ''} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+            <Field label="Name printed on receipts (for example Markosh Super Mart)" value={form.receipt_name ?? ''} onChange={(e) => setForm({ ...form, receipt_name: e.target.value })} />
             <Field label="Phone" value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             <button className="btn w-full">Save branch</button>
           </form>

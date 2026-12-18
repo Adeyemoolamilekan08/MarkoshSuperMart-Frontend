@@ -41,6 +41,7 @@ export default function Employees() {
         ['', (u) => (
           <div className="flex gap-1">
             <button className="btn-ghost" onClick={() => setForm({ id: u.id, name: u.name, email: u.email, password: '', role: u.role, branch_ids: u.branch_ids ?? [] })}>Edit</button>
+            {u.id !== me.id && u.two_factor && <button className="btn-ghost" onClick={() => window.confirm(`Switch off two-factor login for ${u.name}? They will be signed out and can set it up again.`) && api.post(`/users/${u.id}/two-factor/reset`).then(load).catch((e) => window.alert(errorText(e)))}>Reset 2FA</button>}
             {u.id !== me.id && <button className="btn-ghost" onClick={() => update(u, { active: !u.active })}>{u.active ? 'Deactivate' : 'Activate'}</button>}
           </div>
         )],

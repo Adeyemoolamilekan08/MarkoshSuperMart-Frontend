@@ -26,7 +26,7 @@ api.interceptors.response.use(
 );
 
 export const naira = (n) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(n || 0);
-export const errorText = (e) => e.response?.data?.errors ? Object.values(e.response.data.errors).flat()[0] : e.response?.data?.message || 'Something went wrong.';
+export const errorText = (e) => e.response?.data?.errors ? Object.values(e.response.data.errors).flat()[0] : e.response?.data?.message || e.localMessage || 'Something went wrong.';
 export const getUser = () => JSON.parse(localStorage.getItem('user') || 'null');
 
 /** Permission check for showing or hiding screens. This is only for usability: the server enforces every rule. */

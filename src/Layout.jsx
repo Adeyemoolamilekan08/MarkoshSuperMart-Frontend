@@ -1,31 +1,54 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BarChart3, Banknote, ArrowLeftRight, Building2, LayoutDashboard, LogOut, Menu, Package, Receipt, RefreshCw, Settings, ShoppingCart, Tags, Truck, Users, Wifi, WifiOff, X, ClipboardList } from 'lucide-react';
+import { ChevronDown, BarChart3, Banknote, ArrowLeftRight, Building2, LayoutDashboard, LogOut, Menu, Package, Receipt, RefreshCw, Settings, ShoppingCart, Tags, Truck, Users, Wifi, WifiOff, X, ClipboardList, TrendingUp, UserRound, Wallet, ScrollText, ClipboardCheck, CreditCard, Tag, ShoppingBasket, Target, DatabaseBackup, ShieldCheck } from 'lucide-react';
 import { api, can, getBranch, getBranchId, getUser } from './api';
 import { db } from './db';
-import { ensureCacheOwner, syncPending, useOnline } from './sync';
+import { ensureCacheOwner, syncPending, useOnline, queuedFor } from './sync';
 import { brand } from './brand';
 
-// Each screen is listed with the permission that unlocks it (not a role name).
-const nav = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, perm: 'dashboard.view' },
-  { to: '/pos', label: 'Point of Sale', icon: ShoppingCart, perm: 'sales.create' },
-  { to: '/products', label: 'Products', icon: Package, perm: 'products.manage' },
-  { to: '/transfers', label: 'Stock transfers', icon: ArrowLeftRight, perm: 'transfer.request' },
-  { to: '/sales', label: 'Sales', icon: Receipt, perm: 'sales.view' },
-  { to: '/categories', label: 'Categories', icon: Tags, perm: 'products.manage' },
-  { to: '/suppliers', label: 'Suppliers', icon: Truck, perm: 'suppliers.manage' },
-  { to: '/purchases', label: 'Purchases', icon: ClipboardList, perm: 'purchases.manage' },
-  { to: '/expenses', label: 'Expenses', icon: Banknote, perm: 'expenses.manage' },
-  { to: '/reports', label: 'Reports', icon: BarChart3, perm: 'reports.view' },
-  { to: '/branches', label: 'Branches', icon: Building2, perm: 'branches.manage' },
-  { to: '/employees', label: 'Employees', icon: Users, perm: 'users.manage' },
-  { to: '/settings', label: 'Settings', icon: Settings, perm: 'settings.manage' },
+// Each screen is listed with the permission that unlocks it (not a role name). Groups only organise the sidebar.
+const top = { to: '/', label: 'Dashboard', icon: LayoutDashboard, perm: 'dashboard.view' };
+const groups = [
+  { name: 'Sales', icon: ShoppingCart, items: [
+    { to: '/pos', label: 'Point of Sale', icon: ShoppingCart, perm: 'sales.create' },
+    { to: '/sales', label: 'Sales', icon: Receipt, perm: 'sales.view' },
+    { to: '/customers', label: 'Customers', icon: UserRound, perm: 'customers.manage' },
+    { to: '/shift', label: 'Cash shift', icon: Wallet, perm: 'shift.manage' },
+    { to: '/promotions', label: 'Promotions', icon: Tags, perm: 'discount.apply' },
+    { to: '/payments', label: 'Transfer and card payments', icon: CreditCard, perm: 'payments.reconcile' },
+  ] },
+  { name: 'Inventory', icon: Package, items: [
+    { to: '/products', label: 'Products', icon: Package, perm: 'products.manage' },
+    { to: '/categories', label: 'Categories', icon: Tags, perm: 'products.manage' },
+    { to: '/transfers', label: 'Stock transfers', icon: ArrowLeftRight, perm: 'transfer.request' },
+    { to: '/stock-counts', label: 'Stock counts', icon: ClipboardCheck, perm: 'stock.count' },
+    { to: '/price-requests', label: 'Price requests', icon: Tag, perm: 'products.manage' },
+    { to: '/reorder', label: 'Reorder suggestions', icon: ShoppingBasket, perm: 'purchases.manage' },
+  ] },
+  { name: 'Purchasing', icon: Truck, items: [
+    { to: '/suppliers', label: 'Suppliers', icon: Truck, perm: 'suppliers.manage' },
+    { to: '/purchases', label: 'Purchases', icon: ClipboardList, perm: 'purchases.manage' },
+  ] },
+  { name: 'Finance and reports', icon: TrendingUp, items: [
+    { to: '/expenses', label: 'Expenses', icon: Banknote, perm: 'expenses.manage' },
+    { to: '/finance', label: 'Profit and loss', icon: TrendingUp, perm: 'finance.view' },
+    { to: '/reports', label: 'Reports', icon: BarChart3, perm: 'reports.view' },
+    { to: '/targets', label: 'Targets and commission', icon: Target, perm: 'targets.view' },
+  ] },
+  { name: 'Administration', icon: Building2, items: [
+    { to: '/branches', label: 'Branches', icon: Building2, perm: 'branches.manage' },
+    { to: '/employees', label: 'Employees', icon: Users, perm: 'users.manage' },
+    { to: '/audit', label: 'Audit log', icon: ScrollText, perm: 'audit.view' },
+    { to: '/backups', label: 'Backups', icon: DatabaseBackup, perm: 'system.manage' },
+    { to: '/settings', label: 'Settings', icon: Settings, perm: 'settings.manage' },
+  ] },
 ];
+const security = { to: '/security', label: 'My security', icon: ShieldCheck, perm: null };
+const nav = [top, ...groups.flatMap((g) => g.items), security];
 
 // Pages that make sense across all branches at once (owner only). Everything else needs one branch chosen.
-const allBranchPages = ['/', '/reports', '/branches', '/employees', '/settings'];
+const allBranchPages = ['/', '/finance', '/reports', '/branches', '/employees', '/audit', '/settings', '/backups', '/security'];
 
 export default function Layout() {
   const user = getUser();
@@ -37,7 +60,10 @@ export default function Layout() {
   const branch = getBranch();
   const branchId = getBranchId();
   const needsBranch = branchId === null && !allBranchPages.includes(location.pathname);
-  const pending = useLiveQuery(() => db.sales.where('status').anyOf('pending', 'failed').count(), [], 0);
+  const pending = useLiveQuery(() => queuedFor(user?.id), [user?.id], 0);
+  const attention = useLiveQuery(() => db.sales.where('status').anyOf('rejected', 'attention').filter((s) => s.user_id === user?.id).count(), [user?.id], 0);
+  const [skew, setSkew] = useState(Number(localStorage.getItem('clock_skew') || 0));
+  useEffect(() => { const h = () => setSkew(Number(localStorage.getItem('clock_skew') || 0)); window.addEventListener('clock-checked', h); return () => window.removeEventListener('clock-checked', h); }, []);
 
   useEffect(() => { syncPending(); }, [online]);
 
@@ -49,59 +75,95 @@ export default function Layout() {
   };
 
   const logout = async () => {
-    const queued = await db.sales.where('status').anyOf('pending', 'failed').count();
-    if (queued && !window.confirm(`${queued} sale(s) have not synced yet. They will stay on this device and send when you sign in again with the same account. Log out anyway?`)) return;
+    const queued = await db.sales.where('status').anyOf('pending', 'rejected', 'attention').count();
+    if (queued && !window.confirm(`${queued} sale(s) have not synced yet or need attention. They will stay on this device and send when you sign in again with the same account. Log out anyway?`)) return;
     try { await api.post('/logout'); } catch { /* offline logout still clears the device */ }
     await db.products.clear(); // the product cache never outlives the session that loaded it
     localStorage.clear();      // queued sales stay in IndexedDB, labelled with their own user and branch
     navigate('/login');
   };
 
-  const links = nav.filter((n) => can(n.perm)).map(({ to, label, icon: Icon }) => (
-    <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)}
-      className={({ isActive }) => `flex items-center gap-3 rounded-md px-3 py-2 text-sm ${isActive ? 'bg-teal-50 font-medium text-teal-800' : 'text-slate-600 hover:bg-slate-100'}`}>
-      <Icon size={18} /> {label}
+  const allowed = (n) => !n.perm || can(n.perm);
+  const visibleGroups = groups.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length > 0);
+  const activeGroup = visibleGroups.find((g) => g.items.some((i) => location.pathname === i.to || location.pathname.startsWith(`${i.to}/`)))?.name;
+  // Groups the person opened or closed by hand; the group holding the current page is always open.
+  const [manual, setManual] = useState(() => { try { return JSON.parse(localStorage.getItem('nav_open') || '{}'); } catch { return {}; } });
+  const isOpen = (name) => name === activeGroup || manual[name] === true;
+  const toggle = (name) => {
+    if (name === activeGroup) return;
+    const next = { ...manual, [name]: !manual[name] };
+    setManual(next);
+    try { localStorage.setItem('nav_open', JSON.stringify(next)); } catch { /* storage is optional */ }
+  };
+
+  const linkTo = ({ to, label, icon: Icon }) => (
+    <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)} className="nav-link">
+      <Icon size={17} className="shrink-0 self-start mt-0.5" strokeWidth={1.75} /> <span className="leading-snug">{label}</span>
     </NavLink>
-  ));
+  );
+
+  const sidebar = (
+    <nav className="flex-1 space-y-0.5 overflow-y-auto pr-1" aria-label="Main">
+      {allowed(top) && linkTo(top)}
+      {visibleGroups.map((g) => {
+        const Icon = g.icon;
+        const expanded = isOpen(g.name);
+        return (
+          <div key={g.name} className="pt-1">
+            <button type="button" className="nav-group-btn" aria-expanded={expanded} aria-controls={`grp-${g.name}`} onClick={() => toggle(g.name)}>
+              <Icon size={17} className="shrink-0 text-slate-400" strokeWidth={1.75} />
+              <span className="flex-1 text-left">{g.name}</span>
+              <ChevronDown size={15} className={`text-slate-400 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+            </button>
+            <div id={`grp-${g.name}`} className="nav-collapse" data-open={expanded}>
+              <div><div className="ml-[18px] space-y-0.5 border-l border-slate-200 py-1 pl-2">{g.items.map((i) => linkTo(i))}</div></div>
+            </div>
+          </div>
+        );
+      })}
+      <div className="pt-1">{linkTo(security)}</div>
+    </nav>
+  );
 
   return (
     <div className="flex min-h-screen">
-      <aside className={`fixed inset-y-0 left-0 z-30 w-60 transform border-r border-slate-200 bg-white p-4 transition-transform flex flex-col md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="mb-6 flex items-center justify-between">
+      <aside className={`fixed inset-y-0 left-0 z-30 flex w-64 transform flex-col border-r border-line bg-white px-3 py-4 transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 ${open ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
+        <div className="mb-4 flex items-center justify-between px-1">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-white"><ShoppingCart size={18} /></div>
-            <div className="leading-tight"><p className="text-sm font-semibold text-teal-900">{shopName}</p><p className="text-[11px] text-slate-400">Store system</p></div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white"><ShoppingCart size={16} /></div>
+            <div className="leading-tight"><p className="text-sm font-semibold text-ink">{shopName}</p><p className="text-xs text-slate-400">Store system</p></div>
           </div>
-          <button className="md:hidden" onClick={() => setOpen(false)}><X size={20} /></button>
+          <button className="rounded-md p-1 text-slate-500 hover:bg-slate-100 md:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X size={20} /></button>
         </div>
-        <nav className="flex-1 space-y-1 overflow-y-auto">{links}</nav>
-        <div className="mt-4 flex items-center gap-2.5 border-t border-slate-100 pt-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-100 text-sm font-semibold text-teal-800">{user.name?.[0]?.toUpperCase()}</div>
-          <div className="min-w-0 leading-tight"><p className="truncate text-sm font-medium">{user.name}</p><p className="text-xs text-slate-400">{user.role_label || user.role}{branch ? ` · ${branch.name}` : user.all_branches ? ' · All branches' : ''}</p></div>
+        {sidebar}
+        <div className="mt-3 flex items-center gap-2.5 border-t border-line px-1 pt-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-teal-800">{user.name?.[0]?.toUpperCase()}</div>
+          <div className="min-w-0 leading-tight"><p className="truncate text-sm font-medium">{user.name}</p><p className="truncate text-xs text-slate-500">{user.role_label || user.role}{branch ? ` · ${branch.name}` : user.all_branches ? ' · All branches' : ''}</p></div>
         </div>
       </aside>
-      {open && <div className="fixed inset-0 z-20 bg-black/30 md:hidden" onClick={() => setOpen(false)} />}
+      {open && <div className="fixed inset-0 z-20 bg-slate-900/30 md:hidden" onClick={() => setOpen(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3">
-          <button className="md:hidden" onClick={() => setOpen(true)}><Menu size={22} /></button>
-          <p className="flex-1 truncate text-sm font-medium text-slate-700 md:hidden">{shopName}</p><div className="hidden flex-1 md:block" />
+        <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur sm:gap-3 sm:px-6">
+          <button className="rounded-md p-1 text-slate-600 hover:bg-slate-100 md:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={22} /></button>
+          <p className="flex-1 truncate text-sm font-semibold md:hidden">{shopName}</p><div className="hidden flex-1 md:block" />
           {(user.branches.length > 1 || user.all_branches) ? (
-            <select className="input w-auto py-1 text-sm" value={branchId ?? ''} onChange={(e) => switchBranch(e.target.value)} title="Branch">
+            <select className="input w-auto max-w-[9rem] py-1.5 sm:max-w-none" value={branchId ?? ''} onChange={(e) => switchBranch(e.target.value)} title="Branch">
               {user.all_branches && <option value="">All branches</option>}
               {user.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
-          ) : <span className="rounded bg-teal-50 px-2 py-1 text-xs font-medium text-teal-800">{branch?.name}</span>}
-          <span className={`flex items-center gap-1 text-xs font-medium ${online ? 'text-teal-700' : 'text-amber-700'}`}>
-            {online ? <Wifi size={16} /> : <WifiOff size={16} />} {online ? 'Online' : 'Offline'}
+          ) : <span className="rounded-md bg-brand-soft px-2.5 py-1 text-xs font-medium text-teal-800">{branch?.name}</span>}
+          <span className={`flex items-center gap-1.5 text-xs font-medium ${online ? 'text-teal-700' : 'text-amber-700'}`}>
+            {online ? <Wifi size={16} /> : <WifiOff size={16} />} <span className="hidden sm:inline">{online ? 'Online' : 'Offline'}</span>
           </span>
-          <button className="btn-ghost" onClick={syncPending} disabled={!online}>
-            <RefreshCw size={14} /> {pending > 0 ? `Sync (${pending} pending)` : 'Synced'}
+          <button className="btn-ghost py-1.5" onClick={syncPending} disabled={!online}>
+            <RefreshCw size={14} /> <span className="hidden sm:inline">{pending > 0 ? `Sync (${pending} pending)` : 'Synced'}</span>{pending > 0 && <span className="sm:hidden">{pending}</span>}{attention > 0 && <span className="ml-1 rounded bg-red-100 px-1 text-xs text-red-700">{attention} need attention</span>}
           </button>
-                    <button className="btn-ghost" onClick={logout}><LogOut size={14} /></button>
+          <button className="btn-ghost py-1.5" onClick={logout} aria-label="Log out" title="Log out"><LogOut size={14} /></button>
         </header>
-        <main className="flex-1 p-4">
+        <main className="flex-1 p-4 sm:p-6">
+          {Math.abs(skew) > 300 && <p className="notice notice-bad mb-4">This device's clock is about {Math.round(Math.abs(skew) / 60)} minutes {skew > 0 ? 'ahead of' : 'behind'} the server. Fix the date and time: offline sales are placed in the shift and day by the device clock.</p>}
           {needsBranch
-            ? <p className="rounded bg-amber-50 p-4 text-sm text-amber-800">Choose a branch from the selector at the top to use this page. It works inside one branch at a time.</p>
+            ? <p className="notice notice-warn">Choose a branch from the selector at the top to use this page. It works inside one branch at a time.</p>
             : <Outlet />}
         </main>
       </div>

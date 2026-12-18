@@ -17,6 +17,7 @@ export default function Products() {
   const [cats, setCats] = useState([]);
   const [q, setQ] = useState('');
   const [form, setForm] = useState(null);
+  const [priceHist, setPriceHist] = useState(null);
   const [stockForm, setStockForm] = useState(null);
   const [history, setHistory] = useState(null);
   const [error, setError] = useState('');
@@ -36,7 +37,8 @@ export default function Products() {
       const body = { ...form, category_id: form.category_id || null, expiry_date: form.expiry_date || null, batch_no: form.batch_no || null, scope: form.scope || undefined };
       if (form.id) {
         const { quantity, expiry_date, batch_no, scope, cost_price, ...rest } = body; // stock changes go through Receive / Adjust, never an edit
-        await api.put(`/products/${form.id}`, canEditCatalogue(form) ? rest : { selling_price: rest.selling_price, min_stock: rest.min_stock, is_available: rest.is_available });
+        const { data: saved } = await api.put(`/products/${form.id}`, canEditCatalogue(form) ? rest : { selling_price: rest.selling_price, min_stock: rest.min_stock, is_available: rest.is_available });
+        if (saved.price_pending) window.alert(`The other changes are saved. The new price ${naira(saved.price_pending.new_price)} must be approved by the owner before it applies.`);
       } else {
         await api.post('/products', body);
       }
@@ -87,7 +89,7 @@ export default function Products() {
       </div>
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{['SKU', 'Name', 'Category', 'Type', 'Cost', 'Price', 'Stock', 'Status', ''].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
+          <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr>{['SKU', 'Name', 'Category', 'Type', 'Cost', 'Price', 'Stock', 'Status', ''].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
           <tbody>
             {items.map((p) => (
               <tr key={p.id} className={`border-t border-slate-100 ${p.is_available ? '' : 'bg-slate-50 text-slate-400'}`}>
@@ -102,6 +104,7 @@ export default function Products() {
                   {can('stock.adjust') && <button className="btn-ghost p-1.5" title="Receive stock" onClick={() => { setError(''); setStockForm({ product: p, type: 'received', quantity: '', unit_cost: p.cost_price, reason: '', expiry_date: '', batch_no: '' }); }}><PackagePlus size={14} /></button>}
                   {can('stock.adjust') && <button className="btn-ghost p-1.5" title="Adjust stock (damaged, expired, count)" onClick={() => { setError(''); setStockForm({ product: p, type: 'damaged', quantity: '', unit_cost: '', reason: '', expiry_date: '', batch_no: '' }); }}><SlidersHorizontal size={14} /></button>}
                   <button className="btn-ghost p-1.5" title="Stock history" onClick={() => openHistory(p)}><History size={14} /></button>
+                  <button className="btn-ghost p-1.5" title="Price history" onClick={() => api.get(`/products/${p.id}/price-history`).then((r) => setPriceHist({ product: p, ...r.data })).catch((e) => setError(errorText(e)))}><History size={14} /></button>
                   <button className="btn-ghost p-1.5" title="Edit" onClick={() => { setError(''); setForm({ ...p, category_id: p.category_id ?? '' }); }}><Pencil size={14} /></button>
                   <button className="btn-ghost p-1.5" title="Archive" onClick={() => archive(p)}><Trash2 size={14} /></button>
                 </td>
@@ -112,6 +115,12 @@ export default function Products() {
         </table>
       </div>
 
+      {priceHist && (
+        <Modal title={`Price history: ${priceHist.product.name}`} onClose={() => setPriceHist(null)}>
+          <p className="text-sm">Current price: <b>{naira(priceHist.current_price)}</b></p>
+          <Table rows={priceHist.history} empty="The price has never been changed." cols={[['When', (h) => new Date(h.changed_at).toLocaleString('en-NG')], ['From', (h) => naira(h.from)], ['To', (h) => naira(h.to)], ['By', (h) => h.changed_by || '-']]} />
+        </Modal>
+      )}
       {form && (
         <Modal title={editing ? `Edit ${form.name}` : 'New product'} onClose={() => setForm(null)}>
           <form onSubmit={save} className="space-y-3">
@@ -133,7 +142,7 @@ export default function Products() {
                 </select>
               </label>
             )}
-            <p className="text-xs font-semibold uppercase text-slate-500">{branch?.name} branch</p>
+            <p className="text-sm font-semibold text-slate-700">{branch?.name} branch</p>
             {!editing && <Field label="Purchase price" type="number" step="0.01" value={form.cost_price} onChange={set('cost_price')} required />}
             <Field label="Selling price" type="number" step="0.01" value={form.selling_price} onChange={set('selling_price')} required />
             <Field label="Minimum stock (low-stock alert)" type="number" value={form.min_stock} onChange={set('min_stock')} required />
@@ -179,7 +188,7 @@ export default function Products() {
         <Modal title={`Stock history: ${history.product.name}`} onClose={() => setHistory(null)}>
           {history.batches.length > 0 && (
             <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase text-slate-500">Batches in stock</p>
+              <p className="text-sm font-semibold text-slate-700">Batches in stock</p>
               {history.batches.map((b) => {
                 const expired = b.expiry_date < today();
                 return (

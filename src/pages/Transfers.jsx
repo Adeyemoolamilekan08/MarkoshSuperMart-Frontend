@@ -75,7 +75,7 @@ export default function Transfers() {
               <span className={`rounded px-2 py-0.5 text-xs ${badge[t.status]}`}>{label[t.status]}{t.has_variance && ' - shortfall'}</span>
             </div>
             <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-slate-500"><tr><th>Product</th><th>Requested</th><th>Sent</th><th>Received</th></tr></thead>
+              <thead className="text-left text-xs font-medium text-slate-500"><tr><th>Product</th><th>Requested</th><th>Sent</th><th>Received</th></tr></thead>
               <tbody>{t.items.map((i) => (
                 <tr key={i.id} className="border-t border-slate-100">
                   <td className="py-1">{i.product?.name}</td><td>{i.qty_requested}</td><td>{i.qty_sent ?? '-'}</td>

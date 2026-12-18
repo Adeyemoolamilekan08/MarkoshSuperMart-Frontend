@@ -41,43 +41,109 @@ export async function refreshProducts() {
   api.get('/settings').then((r) => localStorage.setItem('settings', JSON.stringify(r.data))).catch(() => {});
 }
 
-/** Saves the sale locally first, so nothing is lost, then tries to send it. */
+const owner = () => { const u = getUser(); return u ? `${u.id}:${getBranchId() ?? 'all'}` : ''; };
+const fail = (msg) => Object.assign(new Error(msg), { localMessage: msg });
+
+/**
+ * Online: the sale goes to the strict endpoint (stock, shift and points are checked now, and the cashier sees any problem at once).
+ * A sale the server rejects is NOT queued. Offline, or if the server cannot be reached: the sale is saved locally and sent later
+ * (the server de-duplicates by uuid, so a sale that did reach the server before the connection dropped is never counted twice).
+ */
 export async function recordSale(sale) {
-  // Every queued sale is stamped with the branch and user it was made by.
-  await db.sales.put({ ...sale, branch_id: getBranchId(), user_id: getUser()?.id, status: 'pending', created_at: new Date().toISOString() });
+  // The product list on this screen must belong to this user in this branch. If another tab switched branch, stop here.
+  if (localStorage.getItem('cache_owner') !== owner()) throw fail('The product list on this screen belongs to a different branch or user. Reload the page and try again.');
+  const stamp = { branch_id: getBranchId(), user_id: getUser()?.id, created_at: new Date().toISOString(), cache_owner: owner() };
+  if (!stamp.branch_id) throw fail('Choose a branch before selling.');
+  if (navigator.onLine) {
+    try {
+      const { uuid, items, payment_method, tendered, customer_id, redeem_points, payment_reference } = sale;
+      const { data } = await api.post('/sales', { uuid, items, payment_method, tendered, customer_id, redeem_points, payment_reference });
+      await db.sales.put({ ...sale, ...stamp, status: 'synced', receipt_no: data.receipt_no });
+      refreshProducts().catch(() => {});
+      return data;
+    } catch (e) {
+      if (e.response && e.response.status < 500 && e.response.status !== 429) throw e; // refused by the server: tell the cashier
+    }
+  }
+  const { redeem_points, ...queued } = sale; // points can only be redeemed against a live balance
+  await db.sales.put({ ...queued, ...stamp, offline: true, status: 'pending', attempts: 0 });
   for (const item of sale.items) {
     await db.products.where('id').equals(item.product_id).modify((p) => { p.quantity -= item.qty; });
   }
-  return syncPending();
+  syncPending();
+  return null;
 }
 
-/** Runs on startup, on reconnect and from the manual Sync button. Safe to retry: the server dedupes by uuid. */
+/** Sales of the signed-in user that are still waiting (pending), in any branch. */
+export const queuedFor = (userId) => db.sales.where('status').equals('pending').filter((s) => s.user_id === userId).count();
+
+/** Throws away a sale the server refused or this device cannot send. The cashier must confirm first. */
+export const discardSale = (uuid) => db.sales.delete(uuid);
+
+const CHUNK = 25;      // the server accepts at most 100 per request; smaller requests mean one bad batch cannot block the rest
+const MAX_ATTEMPTS = 5; // after this many server errors a sale stops retrying and is shown as needing attention
+
+/**
+ * Runs on startup, on reconnect and from the Sync button. Safe to retry: the server dedupes by uuid.
+ * Every sale ends up in one of: synced, conflict (recorded, manager reviews), rejected (never retried, shown to the cashier),
+ * or stays pending for a temporary problem. A sale that can never succeed is never retried forever.
+ */
 export async function syncPending() {
   if (running || !navigator.onLine) return;
   running = true;
   try {
     const me = getUser();
     // Only this user's sales are sent now. Another user's queued sales stay held until that user signs in.
-    const queue = (await db.sales.where('status').anyOf('pending', 'failed').toArray())
-      .filter((s) => !s.user_id || s.user_id === me?.id);
+    const queue = (await db.sales.where('status').equals('pending').toArray()).filter((s) => s.user_id === me?.id);
     // Sales are sent in one request per branch, with that branch named, so branches are never mixed.
     const byBranch = new Map();
     for (const s of queue) {
-      const key = s.branch_id ?? getBranchId();
-      if (!key) continue;
-      byBranch.set(key, [...(byBranch.get(key) ?? []), s]);
+      if (!s.branch_id) { await db.sales.update(s.uuid, { status: 'attention', message: 'No branch was recorded for this sale.' }); continue; }
+      byBranch.set(s.branch_id, [...(byBranch.get(s.branch_id) ?? []), s]);
     }
     for (const [branchId, sales] of byBranch) {
-      const payload = sales.map(({ uuid, items, payment_method, tendered, discount, sold_at, offline }) => ({ uuid, items, payment_method, tendered, discount, sold_at, offline }));
-      const { data } = await api.post('/sales/sync', { sales: payload }, { headers: { 'X-Branch-Id': String(branchId) } });
-      for (const r of data) {
-        await db.sales.update(r.uuid, { status: r.status, receipt_no: r.receipt_no, message: r.message });
+      for (let i = 0; i < sales.length; i += CHUNK) {
+        const chunk = sales.slice(i, i + CHUNK);
+        const payload = chunk.map(({ uuid, items, payment_method, tendered, sold_at, customer_id, payment_reference }) => ({ uuid, items, payment_method, tendered, sold_at, customer_id, payment_reference }));
+        let data;
+        try {
+          ({ data } = await api.post('/sales/sync', { sales: payload }, { headers: { 'X-Branch-Id': String(branchId) } }));
+        } catch (e) {
+          const code = e.response?.status;
+          if (!code || code === 401 || code === 429 || code >= 500) throw e; // offline, signed out or server trouble: try again later
+          // The server refused the whole request for good (no access to that branch, bad data...): none of these can ever be sent.
+          const message = e.response?.data?.message || 'The server refused these sales.';
+          for (const s of chunk) await db.sales.update(s.uuid, { status: 'rejected', message });
+          continue;
+        }
+        for (const r of data) {
+          const row = await db.sales.get(r.uuid);
+          if (!row) continue;
+          if (r.status === 'retry') {
+            const attempts = (row.attempts || 0) + 1;
+            await db.sales.update(r.uuid, attempts >= MAX_ATTEMPTS ? { status: 'attention', attempts, message: 'The server keeps failing on this sale. Tell a manager.' } : { attempts, message: r.message });
+          } else {
+            await db.sales.update(r.uuid, { status: r.status, receipt_no: r.receipt_no, message: r.message });
+          }
+        }
       }
     }
     await refreshProducts();
+    checkClock();
   } catch {
     // network or server down: the queue stays as it is and is retried later
   } finally {
     running = false;
   }
+}
+
+/** A wrong clock on the till makes offline sales land in the wrong shift and day. Compare with the server and warn. */
+export async function checkClock() {
+  try {
+    const { data } = await api.get('/sync/status');
+    const skew = Math.round((Date.now() - new Date(data.server_time).getTime()) / 1000);
+    localStorage.setItem('clock_skew', String(skew));
+    window.dispatchEvent(new Event('clock-checked'));
+    return data;
+  } catch { return null; }
 }

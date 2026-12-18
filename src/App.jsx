@@ -13,7 +13,19 @@ import Expenses from './pages/Expenses.jsx';
 import Reports from './pages/Reports.jsx';
 import Employees from './pages/Employees.jsx';
 import Branches from './pages/Branches.jsx';
+import Customers from './pages/Customers.jsx';
+import Shift from './pages/Shift.jsx';
+import Finance from './pages/Finance.jsx';
+import Promotions from './pages/Promotions.jsx';
 import Transfers from './pages/Transfers.jsx';
+import AuditLog from './pages/AuditLog.jsx';
+import StockCount from './pages/StockCount.jsx';
+import Payments from './pages/Payments.jsx';
+import PriceRequests from './pages/PriceRequests.jsx';
+import Reorder from './pages/Reorder.jsx';
+import Targets from './pages/Targets.jsx';
+import Security from './pages/Security.jsx';
+import Backups from './pages/Backups.jsx';
 import Settings from './pages/Settings.jsx';
 
 // A screen is shown only if the user's role has the permission. This only improves usability:
@@ -24,6 +36,8 @@ const Guard = ({ permission, children }) => {
   if (permission && !can(permission)) return <Navigate to="/pos" replace />;
   return children;
 };
+// Decided when the page is shown, not when the app first loads (before sign-in nobody has any permission).
+const Home = () => (can('dashboard.view') ? <Dashboard /> : <Navigate to="/pos" replace />);
 const only = (permission, page) => <Guard permission={permission}>{page}</Guard>;
 
 export default function App() {
@@ -31,7 +45,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Guard><Layout /></Guard>}>
-        <Route index element={can('dashboard.view') ? <Dashboard /> : <Navigate to="/pos" replace />} />
+        <Route index element={<Home />} />
         <Route path="pos" element={only('sales.create', <Pos />)} />
         <Route path="sales" element={only('sales.view', <Sales />)} />
         <Route path="products" element={only('products.manage', <Products />)} />
@@ -40,9 +54,21 @@ export default function App() {
         <Route path="purchases" element={only('purchases.manage', <Purchases />)} />
         <Route path="expenses" element={only('expenses.manage', <Expenses />)} />
         <Route path="reports" element={only('reports.view', <Reports />)} />
+        <Route path="customers" element={only('customers.manage', <Customers />)} />
+        <Route path="shift" element={only('shift.manage', <Shift />)} />
+        <Route path="finance" element={only('finance.view', <Finance />)} />
+        <Route path="promotions" element={only('discount.apply', <Promotions />)} />
         <Route path="transfers" element={only('transfer.request', <Transfers />)} />
         <Route path="branches" element={only('branches.manage', <Branches />)} />
         <Route path="employees" element={only('users.manage', <Employees />)} />
+        <Route path="stock-counts" element={only('stock.count', <StockCount />)} />
+        <Route path="payments" element={only('payments.reconcile', <Payments />)} />
+        <Route path="price-requests" element={only('products.manage', <PriceRequests />)} />
+        <Route path="reorder" element={only('purchases.manage', <Reorder />)} />
+        <Route path="targets" element={only('targets.view', <Targets />)} />
+        <Route path="security" element={<Security />} />
+        <Route path="backups" element={only('system.manage', <Backups />)} />
+        <Route path="audit" element={only('audit.view', <AuditLog />)} />
         <Route path="settings" element={only('settings.manage', <Settings />)} />
       </Route>
     </Routes>

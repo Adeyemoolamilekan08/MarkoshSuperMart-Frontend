@@ -23,6 +23,8 @@ export default function Login() {
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState(null);
+  const [code, setCode] = useState('');
   const navigate = useNavigate();
 
   const submit = async (e) => {
@@ -30,14 +32,17 @@ export default function Login() {
     setBusy(true);
     setError('');
     try {
-      const { data } = await api.post('/login', form);
+      const { data } = challenge ? await api.post('/login/two-factor', { challenge, code }) : await api.post('/login', form);
+      if (data.two_factor_required) { setChallenge(data.challenge); setCode(''); return; }
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
       initBranch(data.user);
       await refreshProducts();
       navigate(data.user.permissions.includes('dashboard.view') ? '/' : '/pos');
     } catch (err) {
-      setError(navigator.onLine ? errorText(err) : 'You need an internet connection for the first login.');
+      const msg = errorText(err);
+      if (challenge && /expired|Too many/.test(msg)) { setChallenge(null); setCode(''); }
+      setError(navigator.onLine ? msg : 'You need an internet connection for the first login.');
     } finally {
       setBusy(false);
     }
@@ -84,6 +89,11 @@ export default function Login() {
 
           <form onSubmit={submit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             {error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+            {challenge ? (
+              <label className="block text-sm font-medium text-slate-700">Code from your authenticator app
+                <input className="input mt-1" inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="6-digit code, or a recovery code" value={code} onChange={(e) => setCode(e.target.value)} required />
+              </label>
+            ) : <>
             <label className="block text-sm font-medium text-slate-700">Email
               <span className="relative mt-1 block">
                 <Mail size={16} className="absolute left-3 top-3 text-slate-400" />
@@ -99,6 +109,7 @@ export default function Login() {
                 </button>
               </span>
             </label>
+            </>}
             <button className="btn w-full py-2.5" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
           </form>
           <p className="mt-6 text-center text-xs text-slate-400">Authorised staff only. {brand.name}.</p>
