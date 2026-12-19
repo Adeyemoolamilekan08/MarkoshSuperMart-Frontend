@@ -26,6 +26,7 @@ export async function ensureCacheOwner() {
   const owner = user ? `${user.id}:${getBranchId() ?? 'all'}` : '';
   if (localStorage.getItem('cache_owner') !== owner) {
     await db.products.clear();
+    localStorage.removeItem('bank_accounts'); // another branch's accounts must never be offered at this till
     localStorage.setItem('cache_owner', owner);
   }
 }
@@ -38,6 +39,7 @@ export async function refreshProducts() {
     await db.products.clear();
     await db.products.bulkPut(data);
   });
+  api.get('/bank-accounts').then((r) => localStorage.setItem('bank_accounts', JSON.stringify(r.data))).catch(() => {});
   api.get('/settings').then((r) => localStorage.setItem('settings', JSON.stringify(r.data))).catch(() => {});
 }
 
@@ -56,8 +58,8 @@ export async function recordSale(sale) {
   if (!stamp.branch_id) throw fail('Choose a branch before selling.');
   if (navigator.onLine) {
     try {
-      const { uuid, items, payment_method, tendered, customer_id, redeem_points, payment_reference } = sale;
-      const { data } = await api.post('/sales', { uuid, items, payment_method, tendered, customer_id, redeem_points, payment_reference });
+      const { uuid, items, payment_method, tendered, customer_id, redeem_points, payment_reference, bank_account_id } = sale;
+      const { data } = await api.post('/sales', { uuid, items, payment_method, tendered, customer_id, redeem_points, payment_reference, bank_account_id });
       await db.sales.put({ ...sale, ...stamp, status: 'synced', receipt_no: data.receipt_no });
       refreshProducts().catch(() => {});
       return data;
@@ -104,7 +106,7 @@ export async function syncPending() {
     for (const [branchId, sales] of byBranch) {
       for (let i = 0; i < sales.length; i += CHUNK) {
         const chunk = sales.slice(i, i + CHUNK);
-        const payload = chunk.map(({ uuid, items, payment_method, tendered, sold_at, customer_id, payment_reference }) => ({ uuid, items, payment_method, tendered, sold_at, customer_id, payment_reference }));
+        const payload = chunk.map(({ uuid, items, payment_method, tendered, sold_at, customer_id, payment_reference, bank_account_id }) => ({ uuid, items, payment_method, tendered, sold_at, customer_id, payment_reference, bank_account_id }));
         let data;
         try {
           ({ data } = await api.post('/sales/sync', { sales: payload }, { headers: { 'X-Branch-Id': String(branchId) } }));

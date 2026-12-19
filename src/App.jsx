@@ -7,6 +7,7 @@ import Pos from './pages/Pos.jsx';
 import Products from './pages/Products.jsx';
 import Sales from './pages/Sales.jsx';
 import Suppliers from './pages/Suppliers.jsx';
+import Banks from './pages/Banks.jsx';
 import Purchases from './pages/Purchases.jsx';
 import Categories from './pages/Categories.jsx';
 import Expenses from './pages/Expenses.jsx';
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="products" element={only('products.manage', <Products />)} />
         <Route path="categories" element={only('products.manage', <Categories />)} />
         <Route path="suppliers" element={only('suppliers.manage', <Suppliers />)} />
+        <Route path="banks" element={only('banks.manage', <Banks />)} />
         <Route path="purchases" element={only('purchases.manage', <Purchases />)} />
         <Route path="expenses" element={only('expenses.manage', <Expenses />)} />
         <Route path="reports" element={only('reports.view', <Reports />)} />

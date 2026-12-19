@@ -99,6 +99,21 @@ const stamp = Date.now().toString(36);
     await cp.getByRole('button', { name: 'Complete sale' }).click();
     await cp.getByText(/already used/i).waitFor({ timeout: 10000 });
   }, cp);
+  await step('once a bank is registered the cashier must say which bank received a transfer', async () => {
+    await api('POST', '/bank-accounts', { token: owner, branch: IBD, body: { bank_name: 'GTBank', account_name: 'Markosh Super Mart', account_number: '0123456789' } });
+    await cp.reload();
+    await goLink(cp, 'Point of Sale');
+    await cp.getByPlaceholder('Search product name or SKU').fill(`Oil ${stamp}`);
+    await cp.getByText(`Oil ${stamp}`).first().click();
+    await cp.locator('select').first().selectOption('transfer');
+    await cp.getByPlaceholder(/Transfer reference/).fill(`BANK-${stamp}`);
+    await cp.getByRole('button', { name: 'Complete sale' }).click();
+    await cp.getByText(/Choose the bank account/i).waitFor({ timeout: 10000 });
+    await cp.getByLabel('Bank account').selectOption({ label: 'GTBank ending 6789' });
+    await cp.getByRole('button', { name: 'Complete sale' }).click();
+    await cp.getByText(/IBD-\d{6}/).first().waitFor({ timeout: 10000 });
+    await closeReceipt(cp);
+  }, cp);
   await step('cashier sees the sales list with the receipt, and no refund controls', async () => {
     await goLink(cp, 'Sales');
     await cp.getByText(receipt).first().waitFor({ timeout: 10000 });
@@ -148,6 +163,21 @@ const stamp = Date.now().toString(36);
   }, mp);
 
   console.log('Owner approves, consolidated view');
+  await step('sidebar groups open and close, including the group holding the current page', async () => {
+    const inv = op.locator('button.nav-group-btn', { hasText: 'Inventory' });
+    await inv.click();
+    assert.equal(await inv.getAttribute('aria-expanded'), 'true');
+    await inv.click();
+    assert.equal(await inv.getAttribute('aria-expanded'), 'false');
+    await op.waitForTimeout(350);                       // let the 200 ms close animation finish
+    await goLink(op, 'Products');                       // opens its group again
+    assert.equal(await inv.getAttribute('aria-expanded'), 'true');
+    await inv.click();                                  // the group of the current page can be closed too
+    assert.equal(await inv.getAttribute('aria-expanded'), 'false');
+    await op.getByRole('link', { name: 'Products', exact: true }).waitFor({ state: 'hidden' });
+    await op.goto(APP + '/');
+    await op.getByRole('heading', { name: 'Dashboard' }).waitFor();
+  }, op);
   await step('owner approves the stock count in the browser', async () => {
     await goLink(op, 'Stock counts');
     await op.getByRole('button', { name: 'Open' }).first().click();
@@ -180,6 +210,17 @@ const stamp = Date.now().toString(36);
   }, ip);
 
   console.log('Security');
+  await step('owner adds a bank account for Ibadan on the Bank accounts page', async () => {
+    await op.locator('select[title="Branch"]').selectOption(String(IBD));
+    await goLink(op, 'Bank accounts');
+    await op.getByText('GTBank').first().waitFor({ timeout: 10000 });
+    await op.getByRole('button', { name: /Add bank account/ }).click();
+    await op.getByLabel('Bank name').fill('Opay');
+    await op.getByLabel('Account name').fill('Markosh Super Mart');
+    await op.getByLabel('Account number').fill('9876543210');
+    await op.getByRole('button', { name: 'Save' }).click();
+    await op.getByText('9876543210').waitFor({ timeout: 10000 });
+  }, op);
   await step('owner turns on two-factor, signs out, and must give a code to sign in', async () => {
     await goLink(op, 'My security');
     await op.getByRole('button', { name: 'Turn on two-factor login' }).click();

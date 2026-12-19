@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronDown, BarChart3, Banknote, ArrowLeftRight, Building2, LayoutDashboard, LogOut, Menu, Package, Receipt, RefreshCw, Settings, ShoppingCart, Tags, Truck, Users, Wifi, WifiOff, X, ClipboardList, TrendingUp, UserRound, Wallet, ScrollText, ClipboardCheck, CreditCard, Tag, ShoppingBasket, Target, DatabaseBackup, ShieldCheck } from 'lucide-react';
+import { Landmark, ChevronDown, BarChart3, Banknote, ArrowLeftRight, Building2, LayoutDashboard, LogOut, Menu, Package, Receipt, RefreshCw, Settings, ShoppingCart, Tags, Truck, Users, Wifi, WifiOff, X, ClipboardList, TrendingUp, UserRound, Wallet, ScrollText, ClipboardCheck, CreditCard, Tag, ShoppingBasket, Target, DatabaseBackup, ShieldCheck } from 'lucide-react';
 import { api, can, getBranch, getBranchId, getUser } from './api';
 import { db } from './db';
-import { ensureCacheOwner, syncPending, useOnline, queuedFor } from './sync';
+import { ensureCacheOwner, refreshProducts, syncPending, useOnline, queuedFor } from './sync';
 import { brand } from './brand';
 
 // Each screen is listed with the permission that unlocks it (not a role name). Groups only organise the sidebar.
@@ -37,6 +37,7 @@ const groups = [
     { to: '/targets', label: 'Targets and commission', icon: Target, perm: 'targets.view' },
   ] },
   { name: 'Administration', icon: Building2, items: [
+    { to: '/banks', label: 'Bank accounts', icon: Landmark, perm: 'banks.manage' },
     { to: '/branches', label: 'Branches', icon: Building2, perm: 'branches.manage' },
     { to: '/employees', label: 'Employees', icon: Users, perm: 'users.manage' },
     { to: '/audit', label: 'Audit log', icon: ScrollText, perm: 'audit.view' },
@@ -55,6 +56,13 @@ export default function Layout() {
   const navigate = useNavigate();
   const online = useOnline();
   const [open, setOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSync, setLastSync] = useState(null);
+  // Send waiting sales, then pull the latest products, prices and bank accounts, and say when it finished.
+  const syncNow = async () => {
+    setSyncing(true);
+    try { await syncPending(); await refreshProducts(); setLastSync(new Date()); } catch { /* the label keeps showing what is still waiting */ } finally { setSyncing(false); }
+  };
   const shopName = JSON.parse(localStorage.getItem('settings') || '{}').store_name || brand.name;
   const location = useLocation();
   const branch = getBranch();
@@ -88,10 +96,15 @@ export default function Layout() {
   const activeGroup = visibleGroups.find((g) => g.items.some((i) => location.pathname === i.to || location.pathname.startsWith(`${i.to}/`)))?.name;
   // Groups the person opened or closed by hand; the group holding the current page is always open.
   const [manual, setManual] = useState(() => { try { return JSON.parse(localStorage.getItem('nav_open') || '{}'); } catch { return {}; } });
-  const isOpen = (name) => name === activeGroup || manual[name] === true;
+  // A group is open if the person opened it, or if it holds the current page and was not closed by hand. Any group can be closed.
+  const isOpen = (name) => manual[name] ?? name === activeGroup;
+  useEffect(() => {
+    // Going to a page inside a closed group opens that group again.
+    if (activeGroup && manual[activeGroup] === false) setManual((m) => { const { [activeGroup]: _drop, ...rest } = m; return rest; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeGroup]);
   const toggle = (name) => {
-    if (name === activeGroup) return;
-    const next = { ...manual, [name]: !manual[name] };
+    const next = { ...manual, [name]: !isOpen(name) };
     setManual(next);
     try { localStorage.setItem('nav_open', JSON.stringify(next)); } catch { /* storage is optional */ }
   };
@@ -155,8 +168,8 @@ export default function Layout() {
           <span className={`flex items-center gap-1.5 text-xs font-medium ${online ? 'text-teal-700' : 'text-amber-700'}`}>
             {online ? <Wifi size={16} /> : <WifiOff size={16} />} <span className="hidden sm:inline">{online ? 'Online' : 'Offline'}</span>
           </span>
-          <button className="btn-ghost py-1.5" onClick={syncPending} disabled={!online}>
-            <RefreshCw size={14} /> <span className="hidden sm:inline">{pending > 0 ? `Sync (${pending} pending)` : 'Synced'}</span>{pending > 0 && <span className="sm:hidden">{pending}</span>}{attention > 0 && <span className="ml-1 rounded bg-red-100 px-1 text-xs text-red-700">{attention} need attention</span>}
+          <button className="btn-ghost py-1.5" onClick={syncNow} disabled={!online || syncing} title="Send waiting sales and refresh products, prices and bank accounts">
+            <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} /> <span className="hidden sm:inline">{syncing ? 'Syncing...' : pending > 0 ? `Sync (${pending} pending)` : lastSync ? `Synced ${lastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Synced'}</span>{pending > 0 && <span className="sm:hidden">{pending}</span>}{attention > 0 && <span className="ml-1 rounded bg-red-100 px-1 text-xs text-red-700">{attention} need attention</span>}
           </button>
           <button className="btn-ghost py-1.5" onClick={logout} aria-label="Log out" title="Log out"><LogOut size={14} /></button>
         </header>

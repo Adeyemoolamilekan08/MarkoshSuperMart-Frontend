@@ -37,11 +37,23 @@ export default function Payments() {
       <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         {['transfer', 'card'].map((m) => <div key={m} className="card"><p className="text-xs capitalize text-slate-500">{m}</p><p>Confirmed {naira(sum(m, 'confirmed'))}</p><p className="text-amber-700">Waiting {naira(sum(m, 'pending'))}</p><p className="text-red-700">Not received {naira(sum(m, 'not_received'))}</p></div>)}
       </div>
+      {(data.banks || []).length > 0 && (() => {
+        const byBank = {};
+        data.banks.forEach((r) => { (byBank[r.bank] ||= { confirmed: 0, pending: 0, not_received: 0 })[r.payment_status] += Number(r.amount); });
+        return (
+          <div>
+            <h2 className="mb-2">Transfers by bank account</h2>
+            <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              {Object.entries(byBank).map(([bank, v]) => <div key={bank} className="card"><p className="font-medium">{bank}</p><p className="text-slate-600">Confirmed {naira(v.confirmed)}</p><p className="text-amber-700">Waiting {naira(v.pending)}</p><p className="text-red-700">Not received {naira(v.not_received)}</p></div>)}
+            </div>
+          </div>
+        );
+      })()}
       {error && <p className="text-sm text-red-700">{error}</p>}
       <Table rows={data.sales} empty="Nothing to check for this day." cols={[
         ['', (s) => <input type="checkbox" checked={!!picked[s.id]} onChange={(e) => setPicked({ ...picked, [s.id]: e.target.checked })} />],
         ['Time', (s) => new Date(s.sold_at).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })], ['Receipt', (s) => s.receipt_no], ['Cashier', (s) => s.user?.name],
-        ['Method', (s) => s.payment_method], ['Reference', (s) => s.payment_reference || <span className="text-slate-400">none</span>], ['Amount', (s) => naira(s.total)],
+        ['Method', (s) => s.payment_method], ['Bank', (s) => s.payment_method === 'transfer' ? (s.bank_account ? `${s.bank_account.bank_name} ${s.bank_account.account_number.slice(-4)}` : <span className="text-slate-400">none</span>) : ''], ['Reference', (s) => s.payment_reference || <span className="text-slate-400">none</span>], ['Amount', (s) => naira(s.total)],
         ['Status', (s) => <span className={`rounded px-2 py-0.5 text-xs ${badge[s.payment_status]}`}>{s.payment_status.replace('_', ' ')}</span>],
         ['Note', (s) => s.payment_note || (s.needs_review ? s.review_note : '')],
       ]} />

@@ -16,6 +16,14 @@ export default function Pos() {
   const [cart, setCart] = useState([]);
   const [method, setMethod] = useState('cash');
   const [reference, setReference] = useState('');
+  // Bank accounts that receive transfers for this branch. Cached so the choice still works offline.
+  const readBanks = () => { try { return JSON.parse(localStorage.getItem('bank_accounts') || '[]'); } catch { return []; } };
+  const [banks, setBanks] = useState(readBanks);
+  const [bankId, setBankId] = useState(() => localStorage.getItem('last_bank') || '');
+  useEffect(() => {
+    api.get('/bank-accounts').then((r) => { localStorage.setItem('bank_accounts', JSON.stringify(r.data)); setBanks(r.data); }).catch(() => {});
+  }, []);
+  const bankLabel = (b) => `${b.bank_name} ending ${b.account_number.slice(-4)}`;
   const [tendered, setTendered] = useState('');
   const [editing, setEditing] = useState(null); // product id whose discount box is open
   const [receipt, setReceipt] = useState(null);
@@ -70,11 +78,13 @@ export default function Pos() {
   const checkout = async () => {
     if (!cart.length) return;
     if (paid < total) return setError('Amount tendered is less than the total.');
+    if (method === 'transfer' && banks.length > 0 && !banks.some((b) => String(b.id) === String(bankId))) return setError('Choose the bank account the transfer was paid into.');
     setError('');
     const sale = {
       uuid: uuid(),
       items: cart.map((i) => ({ product_id: i.id, qty: i.qty, ...(i.manual?.value > 0 ? { discount: { type: i.manual.type, value: Number(i.manual.value) } } : {}) })),
       payment_method: method, tendered: paid, ...(method !== 'cash' && reference.trim() ? { payment_reference: reference.trim() } : {}),
+      ...(method === 'transfer' && bankId ? { bank_account_id: Number(bankId) } : {}),
       sold_at: new Date().toISOString(), offline: !navigator.onLine,
       ...(customer ? { customer_id: customer.id } : {}), ...(points > 0 ? { redeem_points: points } : {}),
     };
@@ -163,6 +173,12 @@ export default function Pos() {
           <select className="input" value={method} onChange={(e) => setMethod(e.target.value)}>
             <option value="cash">Cash</option><option value="transfer">Bank transfer</option><option value="card">Card</option>
           </select>
+          {method === 'transfer' && banks.length > 0 && (
+            <select className="input" aria-label="Bank account" value={bankId} onChange={(e) => { setBankId(e.target.value); try { localStorage.setItem('last_bank', e.target.value); } catch { /* optional */ } }}>
+              <option value="">Which bank received it?</option>
+              {banks.map((b) => <option key={b.id} value={b.id}>{bankLabel(b)}</option>)}
+            </select>
+          )}
           {method !== 'cash' && <input className="input" placeholder={method === 'card' ? 'Card approval / RRN code' : 'Transfer reference or sender name'} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />}
           {method === 'cash' && <input className="input" type="number" min="0" placeholder="Amount tendered" value={tendered} onChange={(e) => setTendered(e.target.value)} />}
           {method === 'cash' && paid >= total && total > 0 && <Row label="Change" value={naira(paid - total)} />}

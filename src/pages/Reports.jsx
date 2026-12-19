@@ -8,6 +8,7 @@ const types = {
   sales: { label: 'Sales (daily / weekly / monthly)', period: true },
   profit: { label: 'Profit and loss (daily / weekly / monthly)', period: true },
   payments: { label: 'Payment methods' },
+  banks: { label: 'Bank transfers by account' },
   discounts: { label: 'Discounts given' },
   expenses: { label: 'Expenses by category' },
   cashiers: { label: 'Cashier performance' },

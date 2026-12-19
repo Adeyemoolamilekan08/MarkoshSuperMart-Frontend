@@ -97,7 +97,7 @@ describe('syncPending', () => {
     await queue(1, { items: [{ product_id: 1, qty: 1, unit_price: 1 }], offline: true, discount: 500, redeem_points: 50 });
     await syncPending();
     const sent = state.calls.find((c) => c.url === '/sales/sync').body.sales[0];
-    expect(Object.keys(sent).sort()).toEqual(['customer_id', 'items', 'payment_method', 'payment_reference', 'sold_at', 'tendered', 'uuid']);
+    expect(Object.keys(sent).sort()).toEqual(['bank_account_id', 'customer_id', 'items', 'payment_method', 'payment_reference', 'sold_at', 'tendered', 'uuid']);
   });
 });
 
