@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ClipboardList, History, PackagePlus, Pencil, Plus, SlidersHorizontal, Trash2, Upload } from 'lucide-react';
 import { api, can, errorText, getBranch, getUser, naira } from '../api';
 import { refreshProducts } from '../sync';
-import { Field, Modal, Table } from '../ui';
+import { Field, Modal, Pager, Table, alertBox, confirmBox, usePage } from '../ui';
 import ImportProducts from './ImportProducts.jsx';
 
 const empty = { sku: '', name: '', category_id: '', unit: 'pcs', cost_price: '', selling_price: '', quantity: 0, min_stock: 5, track_expiry: false, expiry_date: '', batch_no: '', scope: '' };
@@ -23,8 +23,12 @@ export default function Products() {
   const [error, setError] = useState('');
   const [showImport, setShowImport] = useState(false);
 
-  const load = () => api.get('/products', { params: { search: q, all: 1 } }).then((r) => setItems(r.data));
-  useEffect(() => { load(); api.get('/categories').then((r) => setCats(r.data)); }, [q]);
+  const [page, setPage] = usePage(q);
+  const [pageInfo, setPageInfo] = useState({ last: 1, total: 0 });
+  // Paged, so a catalogue of thousands of products stays fast.
+  const load = () => api.get('/products', { params: { search: q, all: 1, page, per_page: 50 } }).then((r) => { setItems(r.data.data); setPageInfo({ last: r.data.last_page, total: r.data.total }); });
+  useEffect(() => { const t = setTimeout(load, q ? 250 : 0); return () => clearTimeout(t); }, [q, page]);
+  useEffect(() => { api.get('/categories').then((r) => setCats(r.data)); }, []);
   const changed = () => { load(); refreshProducts(); };
 
   const isShared = (p) => p.scope === 'shared';
@@ -38,7 +42,7 @@ export default function Products() {
       if (form.id) {
         const { quantity, expiry_date, batch_no, scope, cost_price, ...rest } = body; // stock changes go through Receive / Adjust, never an edit
         const { data: saved } = await api.put(`/products/${form.id}`, canEditCatalogue(form) ? rest : { selling_price: rest.selling_price, min_stock: rest.min_stock, is_available: rest.is_available });
-        if (saved.price_pending) window.alert(`The other changes are saved. The new price ${naira(saved.price_pending.new_price)} must be approved by the owner before it applies.`);
+        if (saved.price_pending) alertBox(`The other changes are saved. The new price ${naira(saved.price_pending.new_price)} must be approved by the owner before it applies.`);
       } else {
         await api.post('/products', body);
       }
@@ -60,8 +64,8 @@ export default function Products() {
   };
 
   const archive = async (p) => {
-    if (!window.confirm(`Archive ${p.name}${isShared(p) ? ' for ALL branches' : ''}? Its sales history is kept.`)) return;
-    try { await api.delete(`/products/${p.id}`); changed(); } catch (err) { window.alert(errorText(err)); }
+    if (!await confirmBox(`Archive ${p.name}${isShared(p) ? ' for ALL branches' : ''}? Its sales history is kept.`)) return;
+    try { await api.delete(`/products/${p.id}`); changed(); } catch (err) { alertBox(errorText(err)); }
   };
 
   const openHistory = async (p) => {
@@ -69,8 +73,8 @@ export default function Products() {
     setHistory({ product: p, movements: m.data.data, batches: b.data });
   };
   const writeOff = async (b) => {
-    if (!window.confirm(`Write off ${b.qty_remaining} expired unit(s)?`)) return;
-    try { await api.post(`/stock/batches/${b.batch_id ?? b.id}/write-off`); openHistory(history.product); changed(); } catch (err) { window.alert(errorText(err)); }
+    if (!await confirmBox(`Write off ${b.qty_remaining} expired unit(s)?`)) return;
+    try { await api.post(`/stock/batches/${b.batch_id ?? b.id}/write-off`); openHistory(history.product); changed(); } catch (err) { alertBox(errorText(err)); }
   };
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -114,6 +118,7 @@ export default function Products() {
           </tbody>
         </table>
       </div>
+      <Pager page={page} last={pageInfo.last} total={pageInfo.total} onPage={setPage} />
 
       {priceHist && (
         <Modal title={`Price history: ${priceHist.product.name}`} onClose={() => setPriceHist(null)}>

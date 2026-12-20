@@ -6,6 +6,7 @@ import { api, can, getBranch, getBranchId, getUser } from './api';
 import { db } from './db';
 import { ensureCacheOwner, refreshProducts, syncPending, useOnline, queuedFor } from './sync';
 import { brand } from './brand';
+import { DialogHost, confirmBox } from './ui';
 
 // Each screen is listed with the permission that unlocks it (not a role name). Groups only organise the sidebar.
 const top = { to: '/', label: 'Dashboard', icon: LayoutDashboard, perm: 'dashboard.view' };
@@ -84,7 +85,7 @@ export default function Layout() {
 
   const logout = async () => {
     const queued = await db.sales.where('status').anyOf('pending', 'rejected', 'attention').count();
-    if (queued && !window.confirm(`${queued} sale(s) have not synced yet or need attention. They will stay on this device and send when you sign in again with the same account. Log out anyway?`)) return;
+    if (queued && !await confirmBox(`${queued} sale(s) have not synced yet or need attention. They will stay on this device and send when you sign in again with the same account. Log out anyway?`)) return;
     try { await api.post('/logout'); } catch { /* offline logout still clears the device */ }
     await db.products.clear(); // the product cache never outlives the session that loaded it
     localStorage.clear();      // queued sales stay in IndexedDB, labelled with their own user and branch
@@ -173,6 +174,7 @@ export default function Layout() {
           </button>
           <button className="btn-ghost py-1.5" onClick={logout} aria-label="Log out" title="Log out"><LogOut size={14} /></button>
         </header>
+        <DialogHost />
         <main className="flex-1 p-4 sm:p-6">
           {Math.abs(skew) > 300 && <p className="notice notice-bad mb-4">This device's clock is about {Math.round(Math.abs(skew) / 60)} minutes {skew > 0 ? 'ahead of' : 'behind'} the server. Fix the date and time: offline sales are placed in the shift and day by the device clock.</p>}
           {needsBranch

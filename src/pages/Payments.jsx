@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, errorText, naira } from '../api';
-import { Table } from '../ui';
+import { Table, promptBox } from '../ui';
 
 const badge = { pending: 'bg-amber-100 text-amber-800', confirmed: 'bg-emerald-100 text-emerald-800', not_received: 'bg-red-100 text-red-800' };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -18,7 +18,7 @@ export default function Payments() {
 
   const ids = Object.keys(picked).filter((k) => picked[k]).map(Number);
   const send = async (st) => {
-    const note = st === 'not_received' ? window.prompt('What did you find? (required)') : window.prompt('Note (optional)') || undefined;
+    const note = st === 'not_received' ? await promptBox('What did you find? (required)') : await promptBox('Note (optional)') || undefined;
     if (st === 'not_received' && !note) return;
     try { setError(''); await api.post('/payments/confirm', { sale_ids: ids, status: st, note }); load(); } catch (e) { setError(errorText(e)); }
   };

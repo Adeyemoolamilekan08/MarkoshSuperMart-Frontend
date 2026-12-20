@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api, errorText, naira } from '../api';
 import { refreshProducts } from '../sync';
-import { Field, Modal, Table } from '../ui';
+import { Field, Modal, Table, promptBox } from '../ui';
 
 const blank = { supplier_id: '', invoice_no: '', expected_on: '', notes: '', items: [{ product_id: '', qty: 1, unit_cost: '' }] };
 const pay = { partial: 'bg-amber-100 text-amber-800', unpaid: 'bg-red-100 text-red-800', paid: 'bg-emerald-100 text-emerald-800' };
@@ -38,7 +38,7 @@ export default function Purchases() {
   };
   const setRecv = (id, k, v) => setReceiving({ ...receiving, lines: { ...receiving.lines, [id]: { ...receiving.lines[id], [k]: v } } });
   const submitPay = (e) => { e.preventDefault(); const { po, ...body } = paying; run(() => api.post(`/purchases/${po.id}/pay`, { ...body, amount: Number(body.amount), from_till: body.method === 'cash' && body.from_till }), () => setPaying(null)); };
-  const cancel = (po) => { const reason = window.prompt(`Cancel PO-${po.id}? Reason:`); if (reason) run(() => api.post(`/purchases/${po.id}/cancel`, { reason })); };
+  const cancel = async (po) => { const reason = await promptBox(`Cancel PO-${po.id}? Reason:`); if (reason) run(() => api.post(`/purchases/${po.id}/cancel`, { reason })); };
 
   return (
     <div className="space-y-3">

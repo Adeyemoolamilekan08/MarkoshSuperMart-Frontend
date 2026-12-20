@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, can, naira } from '../api';
 import { PageHead } from '../ui';
 
 const ranges = { Today: 0, '7 days': 6, '30 days': 29 };
+// 'stockcount.approved' -> 'Stock count approved'
+const words = (code) => {
+  const [subject, ...rest] = String(code).split('.');
+  const text = `${{ stockcount: 'stock count' }[subject] ?? subject} ${rest.join(' ')}`.replace(/[._]/g, ' ').replace(/\s+/g, ' ').trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
 const day = (offset) => new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10);
 
 export default function Dashboard() {
@@ -24,7 +30,7 @@ export default function Dashboard() {
   const compact = (v) => new Intl.NumberFormat('en-NG', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
   // Profit leads; the rest are grouped by what they tell you so the page can be read top to bottom.
   const breakdown = [['Net sales (after refunds)', naira(d.revenue)], ['Cost of goods', naira(d.cost_of_goods)], ['Gross profit', naira(d.gross_profit)], ['Expenses', naira(d.expenses)], ['Stock losses', naira(d.stock_losses)]];
-  const metrics = [['Sales', d.sales_count], ['Refunds', naira(d.refunds)], ['Discounts given', naira(d.discounts)], ['Products on sale', `${d.products} (${d.stock_units} units)`], ['Stock value (at cost)', naira(d.stock_value)]];
+  const metrics = [['Sales in period', d.sales_count], ['Sales today', d.sales_today], ['Customers', d.customers], ['Refunds', naira(d.refunds)], ['Discounts given', naira(d.discounts)], ['Products on sale', d.products], ['Units in stock', d.stock_units], ['Stock value (at cost)', naira(d.stock_value)]];
 
   return (
     <div className="space-y-5">
@@ -50,24 +56,27 @@ export default function Dashboard() {
           </dl>
         </div>
         <div className="min-w-0 p-5">
-          <h2>Net sales by day</h2>
+          <h2>Sales and profit by day</h2>
           <div className="relative mt-3 h-56">
-            {!d.chart.some((c) => Number(c.revenue) > 0) && <p className="absolute inset-0 z-10 flex items-center justify-center text-sm text-slate-400">No sales in this period.</p>}
+            {!d.profit_chart.some((c) => Number(c.net_sales) !== 0 || Number(c.net_profit) !== 0) && <p className="absolute inset-0 z-10 flex items-center justify-center text-sm text-slate-400">No sales in this period.</p>}
             <ResponsiveContainer>
-              <AreaChart data={d.chart.map((c) => ({ ...c, revenue: Number(c.revenue) }))} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
+              <ComposedChart data={d.profit_chart.map((c) => ({ day: c.day, net_sales: Number(c.net_sales), gross_profit: Number(c.gross_profit), net_profit: Number(c.net_profit) }))} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
                 <defs><linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0f766e" stopOpacity={0.14} /><stop offset="100%" stopColor="#0f766e" stopOpacity={0} /></linearGradient></defs>
                 <CartesianGrid vertical={false} stroke="#eef0f3" />
                 <XAxis dataKey="day" fontSize={12} tickLine={false} axisLine={false} tick={{ fill: '#64748b' }} tickFormatter={(v) => String(v).slice(5)} minTickGap={24} />
                 <YAxis fontSize={12} tickLine={false} axisLine={false} tick={{ fill: '#64748b' }} tickFormatter={compact} width={52} />
                 <Tooltip formatter={(v) => naira(v)} contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', boxShadow: 'none', fontSize: 13 }} cursor={{ stroke: '#cbd5e1' }} />
-                <Area dataKey="revenue" stroke="#0f766e" strokeWidth={2} fill="url(#rev)" dot={false} activeDot={{ r: 4 }} />
-              </AreaChart>
+                <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
+                <Area name="Net sales" dataKey="net_sales" stroke="#0f766e" strokeWidth={2} fill="url(#rev)" dot={false} activeDot={{ r: 4 }} />
+                <Line name="Gross profit" dataKey="gross_profit" stroke="#64748b" strokeWidth={1.5} strokeDasharray="4 3" dot={false} />
+                <Line name="Net profit" dataKey="net_profit" stroke="#0f172a" strokeWidth={2} dot={false} />
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
         </div>
       </section>
 
-      <section className="card grid grid-cols-2 gap-px overflow-hidden bg-line p-0 sm:grid-cols-3 lg:grid-cols-5">
+      <section className="card grid grid-cols-2 gap-px overflow-hidden bg-line p-0 sm:grid-cols-4">
         {metrics.map(([label, value]) => <div key={label} className="bg-white px-4 py-3.5"><p className="text-xs text-slate-500">{label}</p><p className="mt-0.5 text-base font-semibold">{value}</p></div>)}
       </section>
 
@@ -102,6 +111,9 @@ export default function Dashboard() {
         <List title="Top products" rows={d.top_products.map((p) => [p.name, `${p.qty} sold`])} />
         <List title="Recent sales" rows={d.recent.map((s) => [`${s.receipt_no} (${s.user?.name})`, naira(s.total)])} />
       </div>
+      {d.activity.length > 0 && (
+        <List title="Recent staff activity" rows={d.activity.map((a) => [`${a.user?.name ?? 'System'}: ${words(a.action)}`, new Date(a.created_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })])} />
+      )}
     </div>
   );
 }

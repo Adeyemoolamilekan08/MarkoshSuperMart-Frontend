@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { api, can, errorText, naira } from '../api';
-import { Modal } from '../ui';
+import { Modal, Pager, alertBox, confirmBox, promptBox, usePage } from '../ui';
 import { db } from '../db';
 import { discardSale, syncPending } from '../sync';
 import { getBranchId, getUser } from '../api';
@@ -28,19 +28,21 @@ export default function Sales() {
   const [rows, setRows] = useState([]);
   const [search, setSearch] = useState('');
   const [flt, setFlt] = useState({ from: '', to: '', status: '', payment_method: '' });
+  const [page, setPage] = usePage(JSON.stringify([search, flt]));
+  const [pageInfo, setPageInfo] = useState({ last: 1, total: 0 });
   const me = getUser();
   const reviewer = can('sales.review');
   const [rejectedLogs, setRejectedLogs] = useState([]);
   // Only this user's sales in this branch are listed. Others stay on the device, held until their owner signs in.
   const local = useLiveQuery(() => db.sales.where('status').anyOf('pending', 'rejected', 'attention').filter((s) => s.user_id === me?.id && s.branch_id === getBranchId()).toArray(), [], []);
   const held = useLiveQuery(() => db.sales.where('status').anyOf('pending', 'rejected', 'attention').filter((s) => s.user_id !== me?.id || s.branch_id !== getBranchId()).count(), [], 0);
-  const discard = async (s) => { if (window.confirm('Discard this sale from the device? The customer was served, so make sure a manager has it written down first.')) await discardSale(s.uuid); };
-  const markReviewed = async (s) => { const note = window.prompt('How was this resolved?'); if (note) try { await api.post(`/sales/${s.id}/review`, { note }); setTick((t) => t + 1); } catch (e) { window.alert(errorText(e)); } };
+  const discard = async (s) => { if (await confirmBox('Discard this sale from the device? The customer was served, so make sure a manager has it written down first.')) await discardSale(s.uuid); };
+  const markReviewed = async (s) => { const note = await promptBox('How was this resolved?'); if (note) try { await api.post(`/sales/${s.id}/review`, { note }); setTick((t) => t + 1); } catch (e) { alertBox(errorText(e)); } };
   const loadRejected = () => reviewer && api.get('/sync/rejected').then((r) => setRejectedLogs(r.data)).catch(() => {});
   useEffect(() => { loadRejected(); }, [tick]);
-  const resolveLog = async (l) => { const note = window.prompt('How was this handled? (for example: entered by hand as receipt IBD-000123)'); if (note) try { await api.post(`/sync/rejected/${l.id}/resolve`, { note }); loadRejected(); } catch (e) { window.alert(errorText(e)); } };
+  const resolveLog = async (l) => { const note = await promptBox('How was this handled? (for example: entered by hand as receipt IBD-000123)'); if (note) try { await api.post(`/sync/rejected/${l.id}/resolve`, { note }); loadRejected(); } catch (e) { alertBox(errorText(e)); } };
 
-  useEffect(() => { api.get('/sales', { params: { search, ...Object.fromEntries(Object.entries(flt).filter(([, v]) => v)) } }).then((r) => setRows(r.data.data)).catch(() => {}); }, [search, flt, local.length, tick]);
+  useEffect(() => { api.get('/sales', { params: { search, page, ...Object.fromEntries(Object.entries(flt).filter(([, v]) => v)) } }).then((r) => { setRows(r.data.data); setPageInfo({ last: r.data.last_page, total: r.data.total }); }).catch(() => {}); }, [search, flt, page, local.length, tick]);
 
   return (
     <div className="space-y-4">
@@ -96,6 +98,7 @@ export default function Sales() {
           </tbody>
         </table>
       </div>
+      <Pager page={page} last={pageInfo.last} total={pageInfo.total} onPage={setPage} />
       {refunding && (
         <Modal title={`Refund ${refunding.sale.receipt_no}`} onClose={() => setRefunding(null)}>
           <form onSubmit={submitRefund} className="space-y-3">

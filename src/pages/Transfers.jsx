@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
 import { api, can, errorText, getBranch, getBranchId } from '../api';
-import { Field, Modal } from '../ui';
+import { Field, Modal, alertBox, confirmBox, promptBox } from '../ui';
 
 const badge = {
   requested: 'bg-amber-100 text-amber-800', in_transit: 'bg-blue-100 text-blue-800', received: 'bg-emerald-100 text-emerald-800',
@@ -44,10 +44,10 @@ export default function Transfers() {
   };
 
   const run = async (t, path, body) => {
-    try { await api.post(`/transfers/${t.id}/${path}`, body); setAct(null); load(); } catch (err) { setError(errorText(err)); window.alert(errorText(err)); }
+    try { await api.post(`/transfers/${t.id}/${path}`, body); setAct(null); load(); } catch (err) { setError(errorText(err)); alertBox(errorText(err)); }
   };
-  const reject = (t) => { const reason = window.prompt('Why are you rejecting this request?'); if (reason) run(t, 'reject', { reason }); };
-  const cancel = (t) => { if (window.confirm('Cancel this request?')) run(t, 'cancel', {}); };
+  const reject = async (t) => { const reason = await promptBox('Why are you rejecting this request?'); if (reason) run(t, 'reject', { reason }); };
+  const cancel = async (t) => { if (await confirmBox('Cancel this request?')) run(t, 'cancel', {}); };
 
   const startAct = (kind, t) => {
     setError('');

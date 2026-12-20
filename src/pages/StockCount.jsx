@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, can, errorText, naira } from '../api';
-import { Table } from '../ui';
+import { Table, confirmBox, promptBox } from '../ui';
 
 const badge = { open: 'bg-amber-100 text-amber-800', submitted: 'bg-sky-100 text-sky-800', approved: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-slate-100 text-slate-500' };
 const when = (d) => (d ? new Date(d).toLocaleString('en-NG') : '');
@@ -30,7 +30,7 @@ export default function StockCount() {
       try { await api.put(`/stock-counts/${open.id}/items/${item.product_id}`, body); }
       catch (e) {
         if (e.response?.data?.errors?.expiry_date) {
-          const d = window.prompt(`${item.product.name}: enter the expiry date (YYYY-MM-DD) of the extra units`);
+          const d = await promptBox(`${item.product.name}: enter the expiry date (YYYY-MM-DD) of the extra units`);
           if (!d) return;
           await api.put(`/stock-counts/${open.id}/items/${item.product_id}`, { ...body, expiry_date: d });
         } else throw e;
@@ -80,12 +80,12 @@ export default function StockCount() {
       <div className="flex flex-wrap gap-2">
         <input className="input w-auto" placeholder="Search product" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} /> Only differences</label>
-        {open.status === 'open' && can('stock.count') && <button className="btn" onClick={() => window.confirm(`${t.not_counted} products were not counted and will be left unchanged. Submit?`) && act('submit')}>Submit count</button>}
+        {open.status === 'open' && can('stock.count') && <button className="btn" onClick={async () => await confirmBox(`${t.not_counted} products were not counted and will be left unchanged. Submit?`) && act('submit')}>Submit count</button>}
         {open.status === 'submitted' && can('stock.count_approve') && <>
-          <button className="btn" onClick={() => window.confirm('Approving changes the stock quantities. Continue?') && act('approve', { approval_note: window.prompt('Note (optional)') || undefined })}>Approve and adjust stock</button>
+          <button className="btn" onClick={async () => await confirmBox('Approving changes the stock quantities. Continue?') && act('approve', { approval_note: await promptBox('Note (optional)') || undefined })}>Approve and adjust stock</button>
           <button className="btn-ghost" onClick={() => act('reopen')}>Send back for recount</button>
         </>}
-        {['open', 'submitted'].includes(open.status) && <button className="btn-ghost" onClick={() => window.confirm('Cancel this count?') && act('cancel')}>Cancel count</button>}
+        {['open', 'submitted'].includes(open.status) && <button className="btn-ghost" onClick={async () => await confirmBox('Cancel this count?') && act('cancel')}>Cancel count</button>}
       </div>
       <Table rows={items} empty="No products match." cols={[
         ['Product', (i) => <span>{i.product?.name}<span className="block text-xs text-slate-400">{i.product?.sku}</span></span>],

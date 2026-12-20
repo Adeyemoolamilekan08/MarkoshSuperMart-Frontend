@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api, errorText } from '../api';
-import { Field, Modal, Table } from '../ui';
+import { Field, Modal, Table, alertBox, confirmBox } from '../ui';
 
 const blank = { code: '', name: '', state: '', address: '', phone: '', receipt_prefix: '', receipt_name: '' };
 
@@ -20,8 +20,8 @@ export default function Branches() {
     } catch (err) { setError(errorText(err)); }
   };
   const toggle = async (b) => {
-    if (b.is_active && !window.confirm(`Deactivate ${b.name}? Its staff will not be able to sign in or sell until it is active again. Its records are kept.`)) return;
-    try { await api.put(`/branches/${b.id}`, { code: b.code, name: b.name, is_active: !b.is_active }); load(); } catch (err) { window.alert(errorText(err)); }
+    if (b.is_active && !await confirmBox(`Deactivate ${b.name}? Its staff will not be able to sign in or sell until it is active again. Its records are kept.`)) return;
+    try { await api.put(`/branches/${b.id}`, { code: b.code, name: b.name, is_active: !b.is_active }); load(); } catch (err) { alertBox(errorText(err)); }
   };
 
   return (

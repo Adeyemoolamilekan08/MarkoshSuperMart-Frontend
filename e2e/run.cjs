@@ -4,6 +4,17 @@
 const { chromium } = require('playwright');
 
 // Sidebar groups are collapsed unless they hold the current page, so open the one that holds the link.
+// Answer the app's own confirmation box (it replaced the browser's native one).
+const dialogOk = async (page, text) => {
+  const dlg = page.getByRole('dialog');
+  await dlg.waitFor({ timeout: 5000 });
+  if (text !== undefined && (await dlg.locator('input').count())) await dlg.locator('input').fill(text);
+  const label = await dlg.getAttribute('aria-label');
+  await dlg.getByRole('button', { name: /^(Confirm|OK)$/ }).click();
+  // Done when the box is gone, or has been replaced by the next question (the approve step asks two in a row).
+  await page.waitForFunction((l) => { const d = document.querySelector('[role=dialog]'); return !d || d.getAttribute('aria-label') !== l; }, label, { timeout: 5000 });
+};
+
 async function goLink(page, name) {
   const link = page.getByRole('link', { name, exact: true });
   const closed = page.locator('button.nav-group-btn[aria-expanded="false"]');
@@ -140,8 +151,8 @@ const stamp = Date.now().toString(36);
     await goLink(mp, 'Transfer and card payments');
     await mp.getByText(`REF-${stamp}`.toUpperCase()).waitFor({ timeout: 10000 });
     await mp.locator('tbody input[type=checkbox]').first().check();
-    mp.once('dialog', (d) => d.accept());
     await mp.getByRole('button', { name: /Confirm selected/ }).click();
+    await dialogOk(mp);
     await mp.getByRole('combobox').nth(0).waitFor();
     await mp.getByRole('combobox').selectOption('confirmed');
     await mp.getByText(`REF-${stamp}`.toUpperCase()).waitFor({ timeout: 10000 });
@@ -156,8 +167,8 @@ const stamp = Date.now().toString(36);
     await row.locator('input[type=number]').fill('46'); // books say 49 after the two sales (50 - 1 - 0 ...)
     await row.locator('input[type=number]').press('Enter');
     await row.getByText(/^-\d+$/).waitFor();
-    mp.once('dialog', (d) => d.accept());
     await mp.getByRole('button', { name: 'Submit count' }).click();
+    await dialogOk(mp);
     await mp.getByText('submitted', { exact: true }).first().waitFor();
     assert.equal(await mp.getByRole('button', { name: /Approve and adjust stock/ }).count(), 0, 'a manager must not be able to approve');
   }, mp);
@@ -182,8 +193,9 @@ const stamp = Date.now().toString(36);
     await goLink(op, 'Stock counts');
     await op.getByRole('button', { name: 'Open' }).first().click();
     await op.getByText('submitted', { exact: true }).first().waitFor();
-    op.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('') : d.accept()));
     await op.getByRole('button', { name: /Approve and adjust stock/ }).click();
+    await dialogOk(op);   // 'Approving changes the stock quantities'
+    await dialogOk(op, '');   // optional note
     await op.getByText('approved', { exact: true }).first().waitFor();
   }, op);
   await step('profit report shows the shortage as a stock loss', async () => {

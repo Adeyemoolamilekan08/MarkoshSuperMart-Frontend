@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api, errorText, getUser } from '../api';
-import { Field, Modal, Table } from '../ui';
+import { Field, Modal, Table, alertBox, confirmBox } from '../ui';
 
 // Role = what the person may do. Branches = where they may do it. They are chosen separately.
 export default function Employees() {
@@ -17,7 +17,7 @@ export default function Employees() {
     api.get('/roles').then((r) => setRoles(r.data.roles));
     api.get('/branches').then((r) => setBranches(r.data)).catch(() => {});
   }, []);
-  const update = async (u, body) => { try { await api.put(`/users/${u.id}`, body); load(); } catch (e) { window.alert(errorText(e)); } };
+  const update = async (u, body) => { try { await api.put(`/users/${u.id}`, body); load(); } catch (e) { alertBox(errorText(e)); } };
 
   const save = async (e) => {
     e.preventDefault();
@@ -41,7 +41,7 @@ export default function Employees() {
         ['', (u) => (
           <div className="flex gap-1">
             <button className="btn-ghost" onClick={() => setForm({ id: u.id, name: u.name, email: u.email, password: '', role: u.role, branch_ids: u.branch_ids ?? [] })}>Edit</button>
-            {u.id !== me.id && u.two_factor && <button className="btn-ghost" onClick={() => window.confirm(`Switch off two-factor login for ${u.name}? They will be signed out and can set it up again.`) && api.post(`/users/${u.id}/two-factor/reset`).then(load).catch((e) => window.alert(errorText(e)))}>Reset 2FA</button>}
+            {u.id !== me.id && u.two_factor && <button className="btn-ghost" onClick={async () => await confirmBox(`Switch off two-factor login for ${u.name}? They will be signed out and can set it up again.`) && api.post(`/users/${u.id}/two-factor/reset`).then(load).catch((e) => alertBox(errorText(e)))}>Reset 2FA</button>}
             {u.id !== me.id && <button className="btn-ghost" onClick={() => update(u, { active: !u.active })}>{u.active ? 'Deactivate' : 'Activate'}</button>}
           </div>
         )],

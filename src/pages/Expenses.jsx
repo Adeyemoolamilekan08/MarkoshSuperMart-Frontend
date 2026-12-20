@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, can, errorText, getBranch, naira } from '../api';
-import { Field, Modal, Table } from '../ui';
+import { Field, Modal, Table, promptBox } from '../ui';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const blank = () => ({ expense_category_id: '', description: '', amount: '', spent_on: today(), payment_method: 'cash', reference: '', from_till: false });
@@ -29,7 +29,7 @@ export default function Expenses() {
     try { await api.post('/expenses', body); setForm(blank()); setFile(null); setError(''); e.target.reset(); load(); } catch (err) { setError(errorText(err)); }
   };
   const addCat = async () => { if (!newCat.trim()) return; try { const r = await api.post('/expense-categories', { name: newCat.trim() }); setNewCat(''); await loadCats(); setForm((f) => ({ ...f, expense_category_id: r.data.id })); } catch (err) { setError(errorText(err)); } };
-  const voidIt = async (x) => { const reason = window.prompt(`Void ${naira(x.amount)} (${x.category?.name})? Reason:`); if (reason) try { await api.post(`/expenses/${x.id}/void`, { reason }); load(); } catch (err) { setError(errorText(err)); } };
+  const voidIt = async (x) => { const reason = await promptBox(`Void ${naira(x.amount)} (${x.category?.name})? Reason:`); if (reason) try { await api.post(`/expenses/${x.id}/void`, { reason }); load(); } catch (err) { setError(errorText(err)); } };
   const openFile = async (x) => { const r = await api.get(`/expenses/${x.id}/attachment`, { responseType: 'blob' }); window.open(URL.createObjectURL(r.data), '_blank'); };
   const total = rows.filter((x) => !x.voided_at).reduce((s, x) => s + Number(x.amount), 0);
 

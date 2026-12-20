@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, can, errorText, getBranch, naira } from '../api';
-import { Field, Modal } from '../ui';
+import { Field, Modal, promptBox } from '../ui';
 
 const when = (d) => (d ? new Date(d).toLocaleString('en-NG') : '');
 
@@ -71,7 +71,7 @@ export default function Shift() {
                 {reviewer && <td className={`px-3 py-2 font-medium ${h.variance < 0 ? 'text-red-700' : h.variance > 0 ? 'text-amber-700' : ''}`}>{h.variance != null ? naira(h.variance) : ''}</td>}
                 <td className="space-x-1 px-3 py-2 text-right">
                   <button className="btn-ghost" onClick={() => api.get(`/shifts/${h.id}`).then((r) => setDetail(r.data))}>Details</button>
-                  {reviewer && h.status === 'closed' && !h.reviewed_at && <button className="btn-ghost" onClick={() => run(() => api.post(`/shifts/${h.id}/review`, { review_note: window.prompt('Note (optional)') || null }))}>Review</button>}
+                  {reviewer && h.status === 'closed' && !h.reviewed_at && <button className="btn-ghost" onClick={() => run(async () => api.post(`/shifts/${h.id}/review`, { review_note: await promptBox('Note (optional)') || null }))}>Review</button>}
                   {h.reviewed_at && <span className="text-xs text-emerald-700">reviewed</span>}
                 </td>
               </tr>

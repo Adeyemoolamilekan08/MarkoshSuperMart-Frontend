@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api, errorText } from '../api';
-import { Table } from '../ui';
+import { Table, alertBox, confirmBox, promptBox } from '../ui';
 
 export default function Categories() {
   const [rows, setRows] = useState([]);
   const [name, setName] = useState('');
   const load = () => api.get('/categories').then((r) => setRows(r.data));
   useEffect(() => { load(); }, []);
-  const act = async (fn) => { try { await fn(); load(); } catch (e) { window.alert(errorText(e)); } };
+  const act = async (fn) => { try { await fn(); load(); } catch (e) { alertBox(errorText(e)); } };
 
   return (
     <div className="space-y-3">
@@ -19,8 +19,8 @@ export default function Categories() {
         ['Name', (c) => c.name],
         ['', (c) => (
           <div className="flex gap-1">
-            <button className="btn-ghost" onClick={() => { const n = window.prompt('Rename category', c.name); if (n) act(() => api.put(`/categories/${c.id}`, { name: n })); }}>Rename</button>
-            <button className="btn-ghost" onClick={() => window.confirm(`Delete ${c.name}?`) && act(() => api.delete(`/categories/${c.id}`))}>Delete</button>
+            <button className="btn-ghost" onClick={async () => { const n = await promptBox('Rename category', c.name); if (n) act(() => api.put(`/categories/${c.id}`, { name: n })); }}>Rename</button>
+            <button className="btn-ghost" onClick={async () => await confirmBox(`Delete ${c.name}?`) && act(() => api.delete(`/categories/${c.id}`))}>Delete</button>
           </div>
         )],
       ]} />

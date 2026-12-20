@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api, can, errorText, naira } from '../api';
-import { Field, Modal } from '../ui';
+import { Field, Modal, Pager, alertBox, promptBox, usePage } from '../ui';
 
 const when = (d) => (d ? new Date(d).toLocaleDateString('en-NG') : '');
 const label = { earn: 'Earned', redeem: 'Used', reversal: 'Taken back (refund)', restore: 'Returned (refund)', adjust: 'Adjusted' };
@@ -10,13 +10,15 @@ const label = { earn: 'Earned', redeem: 'Used', reversal: 'Taken back (refund)',
 export default function Customers() {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState([]);
+  const [page, setPage] = usePage(q);
+  const [pageInfo, setPageInfo] = useState({ last: 1, total: 0 });
   const [form, setForm] = useState(null);
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
   const loyaltyOn = JSON.parse(localStorage.getItem('settings') || '{}').loyalty_enabled === '1';
 
-  const load = () => api.get('/customers', { params: { search: q, all: 1 } }).then((r) => setRows(r.data.data));
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q]);
+  const load = () => api.get('/customers', { params: { search: q, all: 1, page } }).then((r) => { setRows(r.data.data); setPageInfo({ last: r.data.last_page, total: r.data.total }); });
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q, page]);
 
   const save = async (e) => {
     e.preventDefault(); setError('');
@@ -24,11 +26,11 @@ export default function Customers() {
   };
   const open = (c) => api.get(`/customers/${c.id}`).then((r) => setDetail(r.data));
   const adjust = async () => {
-    const points = Number(window.prompt('Points to add (negative to remove):'));
+    const points = Number(await promptBox('Points to add (negative to remove):'));
     if (!points) return;
-    const note = window.prompt('Reason:');
+    const note = await promptBox('Reason:');
     if (!note) return;
-    try { await api.post(`/customers/${detail.customer.id}/loyalty`, { points, note }); open(detail.customer); load(); } catch (err) { window.alert(errorText(err)); }
+    try { await api.post(`/customers/${detail.customer.id}/loyalty`, { points, note }); open(detail.customer); load(); } catch (err) { alertBox(errorText(err)); }
   };
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -51,6 +53,7 @@ export default function Customers() {
           </tbody>
         </table>
       </div>
+      <Pager page={page} last={pageInfo.last} total={pageInfo.total} onPage={setPage} />
 
       {form && (
         <Modal title={form.id ? 'Edit customer' : 'New customer'} onClose={() => setForm(null)}>
