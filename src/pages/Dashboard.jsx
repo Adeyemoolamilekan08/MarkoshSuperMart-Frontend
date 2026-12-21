@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Boxes, Coins, Package, Percent, Receipt, ShoppingBag, Undo2, Users } from 'lucide-react';
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, can, naira } from '../api';
 import { PageHead } from '../ui';
@@ -30,7 +31,12 @@ export default function Dashboard() {
   const compact = (v) => new Intl.NumberFormat('en-NG', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
   // Profit leads; the rest are grouped by what they tell you so the page can be read top to bottom.
   const breakdown = [['Net sales (after refunds)', naira(d.revenue)], ['Cost of goods', naira(d.cost_of_goods)], ['Gross profit', naira(d.gross_profit)], ['Expenses', naira(d.expenses)], ['Stock losses', naira(d.stock_losses)]];
-  const metrics = [['Sales in period', d.sales_count], ['Sales today', d.sales_today], ['Customers', d.customers], ['Refunds', naira(d.refunds)], ['Discounts given', naira(d.discounts)], ['Products on sale', d.products], ['Units in stock', d.stock_units], ['Stock value (at cost)', naira(d.stock_value)]];
+  // Each figure gets one soft colour so the row can be scanned: teal = selling, sky = people and stock, amber = money given back.
+  const metrics = [
+    ['Sales in period', d.sales_count, Receipt, 'teal'], ['Sales today', d.sales_today, ShoppingBag, 'teal'], ['Customers', d.customers, Users, 'sky'], ['Refunds', naira(d.refunds), Undo2, 'amber'],
+    ['Discounts given', naira(d.discounts), Percent, 'amber'], ['Products on sale', d.products, Package, 'sky'], ['Units in stock', d.stock_units, Boxes, 'sky'], ['Stock value (at cost)', naira(d.stock_value), Coins, 'teal'],
+  ];
+  const chip = { teal: 'bg-teal-50 text-teal-700', sky: 'bg-sky-50 text-sky-700', amber: 'bg-amber-50 text-amber-700' };
 
   return (
     <div className="space-y-5">
@@ -47,12 +53,12 @@ export default function Dashboard() {
       {d.needs_review > 0 && <p className="notice notice-warn">{d.needs_review} offline sale(s) had conflicts (stock, price or shift) and need review in Sales.</p>}
       {d.rejected_syncs > 0 && <p className="notice notice-bad">{d.rejected_syncs} offline sale(s) were refused by the server and are not recorded. Open Sales to deal with them.</p>}
 
-      <section className="card grid gap-0 p-0 lg:grid-cols-[minmax(0,20rem)_1fr]">
-        <div className="border-b border-line p-5 lg:border-b-0 lg:border-r">
-          <p className="text-sm text-slate-500">Net profit</p>
-          <p className={`mt-1 text-3xl font-semibold tracking-tight ${Number(d.net_profit) < 0 ? 'text-red-700' : 'text-ink'}`}>{naira(d.net_profit)}</p>
+      <section className="card grid gap-0 overflow-hidden p-0 lg:grid-cols-[minmax(0,20rem)_1fr]">
+        <div className="bg-gradient-to-br from-teal-700 to-teal-900 p-5 text-white">
+          <p className="text-sm text-teal-100">Net profit</p>
+          <p className={`mt-1 text-3xl font-semibold tracking-tight ${Number(d.net_profit) < 0 ? 'text-amber-200' : 'text-white'}`}>{naira(d.net_profit)}</p>
           <dl className="mt-5 space-y-2 text-sm">
-            {breakdown.map(([k, v]) => <div key={k} className="flex items-baseline justify-between gap-3"><dt className="text-slate-500">{k}</dt><dd className="font-medium">{v}</dd></div>)}
+            {breakdown.map(([k, v]) => <div key={k} className="flex items-baseline justify-between gap-3 border-t border-white/10 pt-2 first:border-t-0 first:pt-0"><dt className="text-teal-100/90">{k}</dt><dd className="font-medium">{v}</dd></div>)}
           </dl>
         </div>
         <div className="min-w-0 p-5">
@@ -61,14 +67,14 @@ export default function Dashboard() {
             {!d.profit_chart.some((c) => Number(c.net_sales) !== 0 || Number(c.net_profit) !== 0) && <p className="absolute inset-0 z-10 flex items-center justify-center text-sm text-slate-400">No sales in this period.</p>}
             <ResponsiveContainer>
               <ComposedChart data={d.profit_chart.map((c) => ({ day: c.day, net_sales: Number(c.net_sales), gross_profit: Number(c.gross_profit), net_profit: Number(c.net_profit) }))} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
-                <defs><linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0f766e" stopOpacity={0.14} /><stop offset="100%" stopColor="#0f766e" stopOpacity={0} /></linearGradient></defs>
+                <defs><linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0d9488" stopOpacity={0.28} /><stop offset="100%" stopColor="#0f766e" stopOpacity={0} /></linearGradient></defs>
                 <CartesianGrid vertical={false} stroke="#eef0f3" />
                 <XAxis dataKey="day" fontSize={12} tickLine={false} axisLine={false} tick={{ fill: '#64748b' }} tickFormatter={(v) => String(v).slice(5)} minTickGap={24} />
                 <YAxis fontSize={12} tickLine={false} axisLine={false} tick={{ fill: '#64748b' }} tickFormatter={compact} width={52} />
                 <Tooltip formatter={(v) => naira(v)} contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', boxShadow: 'none', fontSize: 13 }} cursor={{ stroke: '#cbd5e1' }} />
                 <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
-                <Area name="Net sales" dataKey="net_sales" stroke="#0f766e" strokeWidth={2} fill="url(#rev)" dot={false} activeDot={{ r: 4 }} />
-                <Line name="Gross profit" dataKey="gross_profit" stroke="#64748b" strokeWidth={1.5} strokeDasharray="4 3" dot={false} />
+                <Area name="Net sales" dataKey="net_sales" stroke="#0d9488" strokeWidth={2.5} fill="url(#rev)" dot={false} activeDot={{ r: 4 }} />
+                <Line name="Gross profit" dataKey="gross_profit" stroke="#d97706" strokeWidth={2} strokeDasharray="5 3" dot={false} />
                 <Line name="Net profit" dataKey="net_profit" stroke="#0f172a" strokeWidth={2} dot={false} />
               </ComposedChart>
             </ResponsiveContainer>
@@ -76,8 +82,13 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="card grid grid-cols-2 gap-px overflow-hidden bg-line p-0 sm:grid-cols-4">
-        {metrics.map(([label, value]) => <div key={label} className="bg-white px-4 py-3.5"><p className="text-xs text-slate-500">{label}</p><p className="mt-0.5 text-base font-semibold">{value}</p></div>)}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {metrics.map(([label, value, Icon, tone]) => (
+          <div key={label} className="card flex items-center gap-3 px-4 py-3.5">
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${chip[tone]}`}><Icon size={18} strokeWidth={1.75} /></span>
+            <div className="min-w-0"><p className="text-xs leading-tight text-slate-500">{label}</p><p className="mt-0.5 break-words text-base font-semibold leading-tight">{value}</p></div>
+          </div>
+        ))}
       </section>
 
       {d.scope === 'all' && d.branches && (
@@ -120,7 +131,9 @@ export default function Dashboard() {
 
 const List = ({ title, rows, tone }) => (
   <div className="card">
-    <h2 className={`mb-1 ${tone === 'bad' ? 'text-red-700' : tone === 'warn' ? 'text-amber-800' : ''}`}>{title}</h2>
+    <h2 className={`mb-1 flex items-center gap-2 ${tone === 'bad' ? 'text-red-700' : tone === 'warn' ? 'text-amber-800' : ''}`}>
+      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${tone === 'bad' ? 'bg-red-500' : tone === 'warn' ? 'bg-amber-500' : 'bg-teal-600'}`} />{title}
+    </h2>
     {rows.length === 0 && <p className="py-3 text-sm text-slate-400">Nothing to show.</p>}
     {rows.map(([a, b], i) => <div key={i} className="flex justify-between gap-3 border-t border-slate-100 py-2 text-sm first:border-t-0"><span className="truncate">{a}</span><span className="shrink-0 text-slate-500">{b}</span></div>)}
   </div>

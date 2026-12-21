@@ -125,12 +125,12 @@ export default function Layout() {
         return (
           <div key={g.name} className="pt-1">
             <button type="button" className="nav-group-btn" aria-expanded={expanded} aria-controls={`grp-${g.name}`} onClick={() => toggle(g.name)}>
-              <Icon size={17} className="shrink-0 text-slate-400" strokeWidth={1.75} />
+              <Icon size={17} className="shrink-0 text-teal-300" strokeWidth={1.75} />
               <span className="flex-1 text-left">{g.name}</span>
-              <ChevronDown size={15} className={`text-slate-400 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+              <ChevronDown size={15} className={`text-teal-300/80 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
             </button>
             <div id={`grp-${g.name}`} className="nav-collapse" data-open={expanded}>
-              <div><div className="ml-[18px] space-y-0.5 border-l border-slate-200 py-1 pl-2">{g.items.map((i) => linkTo(i))}</div></div>
+              <div><div className="ml-[18px] space-y-0.5 border-l border-white/15 py-1 pl-2">{g.items.map((i) => linkTo(i))}</div></div>
             </div>
           </div>
         );
@@ -141,18 +141,18 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen">
-      <aside className={`fixed inset-y-0 left-0 z-30 flex w-64 transform flex-col border-r border-line bg-white px-3 py-4 transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 ${open ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-30 flex w-64 transform flex-col bg-teal-900 px-3 py-4 transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 ${open ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
         <div className="mb-4 flex items-center justify-between px-1">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white"><ShoppingCart size={16} /></div>
-            <div className="leading-tight"><p className="text-sm font-semibold text-ink">{shopName}</p><p className="text-xs text-slate-400">Store system</p></div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-white/15 text-white ring-1 ring-white/20"><ShoppingCart size={16} /></div>
+            <div className="leading-tight"><p className="text-sm font-semibold text-white">{shopName}</p><p className="text-xs text-teal-200/80">Store system</p></div>
           </div>
-          <button className="rounded-md p-1 text-slate-500 hover:bg-slate-100 md:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X size={20} /></button>
+          <button className="rounded-md p-1 text-teal-100 hover:bg-white/10 md:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X size={20} /></button>
         </div>
         {sidebar}
-        <div className="mt-3 flex items-center gap-2.5 border-t border-line px-1 pt-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-teal-800">{user.name?.[0]?.toUpperCase()}</div>
-          <div className="min-w-0 leading-tight"><p className="truncate text-sm font-medium">{user.name}</p><p className="truncate text-xs text-slate-500">{user.role_label || user.role}{branch ? ` · ${branch.name}` : user.all_branches ? ' · All branches' : ''}</p></div>
+        <div className="mt-3 flex items-center gap-2.5 border-t border-white/10 px-1 pt-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-semibold text-white">{user.name?.[0]?.toUpperCase()}</div>
+          <div className="min-w-0 leading-tight"><p className="truncate text-sm font-medium text-white">{user.name}</p><p className="truncate text-xs text-teal-200/80">{user.role_label || user.role}{branch ? ` · ${branch.name}` : user.all_branches ? ' · All branches' : ''}</p></div>
         </div>
       </aside>
       {open && <div className="fixed inset-0 z-20 bg-slate-900/30 md:hidden" onClick={() => setOpen(false)} />}

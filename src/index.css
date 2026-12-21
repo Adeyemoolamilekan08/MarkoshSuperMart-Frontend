@@ -28,7 +28,7 @@ select.input { @apply pr-8; }
 .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50; }
 
 /* Surfaces */
-.card { @apply rounded-lg border border-line bg-white p-4; }
+.card { @apply rounded-xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_1px_8px_rgba(15,23,42,0.03)]; }
 .panel-title { @apply text-sm font-semibold text-ink; }
 .muted { @apply text-slate-500; }
 
@@ -50,11 +50,11 @@ select.input { @apply pr-8; }
 .notice-warn { @apply border-amber-200 bg-amber-50 text-amber-900; }
 .notice-bad { @apply border-red-200 bg-red-50 text-red-800; }
 
-/* Sidebar */
-.nav-link { @apply relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-ink; }
-.nav-link[aria-current="page"] { @apply bg-brand-soft font-medium text-teal-800; }
-.nav-link[aria-current="page"]::before { content: ""; @apply absolute -left-2 top-1.5 bottom-1.5 w-0.5 rounded-full bg-teal-700; }
-.nav-group-btn { @apply flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100; }
+/* Sidebar (deep teal) */
+.nav-link { @apply relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-teal-100/85 transition-colors hover:bg-white/10 hover:text-white; }
+.nav-link[aria-current="page"] { @apply bg-white/15 font-medium text-white; }
+.nav-link[aria-current="page"]::before { content: ""; @apply absolute -left-2 top-1.5 bottom-1.5 w-0.5 rounded-full bg-teal-300; }
+.nav-group-btn { @apply flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-teal-50 transition-colors hover:bg-white/10; }
 .nav-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 200ms ease; }
 .nav-collapse[data-open="true"] { grid-template-rows: 1fr; }
 .nav-collapse > div { overflow: hidden; }
