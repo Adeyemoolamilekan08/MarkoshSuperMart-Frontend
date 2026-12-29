@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { api, errorText } from '../api';
 import { Modal } from '../ui';
+import { records } from '../csv';
+
+const PIECE = 150; // rows sent at a time, so a long list never runs into the server's time limit
 
 const sample = [
   'sku,name,category,cost_price,selling_price,quantity,min_stock,unit',
@@ -12,6 +15,7 @@ const sample = [
 export default function ImportProducts({ onClose, onDone }) {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
 
@@ -22,19 +26,40 @@ export default function ImportProducts({ onClose, onDone }) {
 
   const upload = async () => {
     if (!file) return;
-    setBusy(true); setError(''); setResult(null);
-    const body = new FormData();
-    body.append('file', file);
-    try {
-      const { data } = await api.post('/products/import', body);
-      setResult(data);
-      onDone();
-    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    setBusy(true); setError(''); setResult(null); setProgress(null);
+    const rows = records(await file.text());
+    const header = rows[0] ?? '';
+    const data = rows.slice(1);
+    const total = { created: 0, skipped: 0, errors: [] };
+    const show = () => setResult({ ...total, errors: [...total.errors].sort((x, y) => x.row - y.row).slice(0, 300) });
+
+    if (data.every((r) => r.trim() === '')) { setError('The file has no products in it. Download the template to see the format.'); setBusy(false); return; }
+    for (let i = 0; i < data.length; i += PIECE) {
+      const piece = data.slice(i, i + PIECE);
+      if (piece.every((r) => r.trim() === '')) continue;
+      setProgress({ done: i, total: data.length });
+      const body = new FormData();
+      body.append('file', new Blob([[header, ...piece].join('\n') + '\n'], { type: 'text/csv' }), 'products.csv');
+      body.append('row_offset', String(i));
+      try {
+        const { data: r } = await api.post('/products/import', body, { timeout: 120000 });
+        total.created += r.created; total.skipped += r.skipped; total.errors.push(...r.errors);
+      } catch (e) {
+        show();
+        setError(`Stopped at row ${i + 2}: ${errorText(e)}${total.created ? ` ${total.created} product(s) were imported before it stopped.` : ''} Upload the same file again to carry on: products already imported are skipped.`);
+        if (total.created) onDone();
+        setBusy(false); setProgress(null);
+        return;
+      }
+    }
+    show();
+    onDone();
+    setBusy(false); setProgress(null);
   };
 
   return (
     <Modal title="Import products from CSV" onClose={onClose}>
-      <p className="text-sm text-slate-600">Make your list in Excel or Google Sheets and save it as <b>CSV</b>. Required columns: sku, name, cost_price, selling_price. Optional: category, quantity, min_stock, unit. Products whose SKU already exists are skipped, not changed.</p>
+      <p className="text-sm text-slate-600">Make your list in Excel or Google Sheets and save it as <b>CSV</b>. A long list is sent in small batches, so thousands of products are fine. Required columns: sku, name, cost_price, selling_price. Optional: category, quantity, min_stock, unit. Products whose SKU already exists are skipped, not changed.</p>
       <button className="btn-ghost" onClick={template}><Download size={14} /> Download template</button>
       <input className="input" type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files[0]); setResult(null); }} />
       {error && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
@@ -48,7 +73,7 @@ export default function ImportProducts({ onClose, onDone }) {
           )}
         </div>
       )}
-      <button className="btn w-full" onClick={upload} disabled={!file || busy}><Upload size={16} /> {busy ? 'Importing...' : 'Import products'}</button>
+      <button className="btn w-full" onClick={upload} disabled={!file || busy}><Upload size={16} /> {busy ? `Importing... ${Math.min(progress?.done ?? 0, progress?.total ?? 0)} of ${progress?.total ?? '...'} rows` : 'Import products'}</button>
     </Modal>
   );
 }

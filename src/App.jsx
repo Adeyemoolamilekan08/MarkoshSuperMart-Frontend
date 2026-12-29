@@ -1,6 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { can, getUser } from './api';
 import Layout from './Layout.jsx';
+import { SystemStatus } from './health.jsx';
+import { UpdatePrompt } from './update.jsx';
+import { ErrorBoundary } from './ui.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Pos from './pages/Pos.jsx';
@@ -43,7 +46,11 @@ const only = (permission, page) => <Guard permission={permission}>{page}</Guard>
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <SystemStatus />
+      <UpdatePrompt />
+      <ErrorBoundary>
+        <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Guard><Layout /></Guard>}>
         <Route index element={<Home />} />
@@ -73,6 +80,8 @@ export default function App() {
         <Route path="audit" element={only('audit.view', <AuditLog />)} />
         <Route path="settings" element={only('settings.manage', <Settings />)} />
       </Route>
-    </Routes>
+        </Routes>
+      </ErrorBoundary>
+    </>
   );
 }

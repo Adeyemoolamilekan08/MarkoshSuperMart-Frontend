@@ -221,6 +221,22 @@ const stamp = Date.now().toString(36);
     assert.equal(await ip.getByText(receipt).count(), 0, 'Ibadan receipt visible in Iwo');
   }, ip);
 
+  console.log('Importing');
+  await step('owner imports a 400 product file through the screen (sent in batches) and the one bad row is reported by its place in the file', async () => {
+    await op.locator('select[title="Branch"]').selectOption(String(IBD));
+    await goLink(op, 'Products');
+    await op.getByRole('button', { name: /Import CSV/ }).click();
+    const lines = ['sku,name,category,cost_price,selling_price,quantity,min_stock,unit'];
+    for (let i = 1; i <= 400; i++) lines.push(`BULKIMP-${i},${i === 250 ? '' : 'Bulk item ' + i},Bulk,100,150,5,1,pcs`);
+    await op.locator('input[type=file]').setInputFiles({ name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.from(lines.join('\n') + '\n') });
+    await op.getByRole('button', { name: /Import products/ }).click();
+    await op.getByText(/product\(s\) imported/).waitFor({ timeout: 60000 });
+    const summary = await op.getByText(/product\(s\) imported/).innerText();
+    if (!summary.includes('399') || !summary.includes('1 skipped')) throw new Error('summary was: ' + summary);
+    await op.getByText('Row 251').waitFor({ timeout: 5000 });   // header is line 1, so data row 250 is line 251
+    await op.getByRole('button', { name: /Close|Cancel/ }).first().click().catch(() => {});
+  });
+
   console.log('Security');
   await step('owner adds a bank account for Ibadan on the Bank accounts page', async () => {
     await op.locator('select[title="Branch"]').selectOption(String(IBD));

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 export const Table = ({ cols, rows, empty = 'Nothing here yet.' }) => (
@@ -89,4 +89,25 @@ export function DialogHost() {
       </div>
     </div>
   );
+}
+
+/** If a screen crashes, show a message and a way back instead of a blank white page. */
+export class ErrorBoundary extends Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error) { console.error('Screen crashed:', error); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div role="alert" className="mx-auto mt-16 max-w-md space-y-3 px-4 text-center">
+        <h1>This page could not be shown</h1>
+        <p className="text-sm text-slate-600">Something unexpected happened on this screen. Your data is safe. Reload the page. If it keeps happening, tell the administrator which page you were on.</p>
+        <p className="truncate text-xs text-slate-400" title={String(this.state.error?.message)}>{String(this.state.error?.message || '')}</p>
+        <div className="flex justify-center gap-2">
+          <button type="button" className="btn" onClick={() => window.location.reload()}>Reload</button>
+          <button type="button" className="btn-ghost" onClick={() => { window.location.href = '/'; }}>Go to start</button>
+        </div>
+      </div>
+    );
+  }
 }

@@ -7,6 +7,7 @@ import { db } from './db';
 import { ensureCacheOwner, refreshProducts, syncPending, useOnline, queuedFor } from './sync';
 import { brand } from './brand';
 import { DialogHost, confirmBox } from './ui';
+import { InstallButton } from './install';
 
 // Each screen is listed with the permission that unlocks it (not a role name). Groups only organise the sidebar.
 const top = { to: '/', label: 'Dashboard', icon: LayoutDashboard, perm: 'dashboard.view' };
@@ -172,6 +173,7 @@ export default function Layout() {
           <button className="btn-ghost py-1.5" onClick={syncNow} disabled={!online || syncing} title="Send waiting sales and refresh products, prices and bank accounts">
             <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} /> <span className="hidden sm:inline">{syncing ? 'Syncing...' : pending > 0 ? `Sync (${pending} pending)` : lastSync ? `Synced ${lastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Synced'}</span>{pending > 0 && <span className="sm:hidden">{pending}</span>}{attention > 0 && <span className="ml-1 rounded bg-red-100 px-1 text-xs text-red-700">{attention} need attention</span>}
           </button>
+          <InstallButton />
           <button className="btn-ghost py-1.5" onClick={logout} aria-label="Log out" title="Log out"><LogOut size={14} /></button>
         </header>
         <DialogHost />

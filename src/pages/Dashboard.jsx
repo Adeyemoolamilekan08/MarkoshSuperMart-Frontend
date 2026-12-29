@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Boxes, Coins, Package, Percent, Receipt, ShoppingBag, Undo2, Users } from 'lucide-react';
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { api, can, naira } from '../api';
+import { api, can, errorText, naira } from '../api';
 import { PageHead } from '../ui';
 
 const ranges = { Today: 0, '7 days': 6, '30 days': 29 };
@@ -19,21 +19,41 @@ export default function Dashboard() {
   const [d, setD] = useState(null);
   const [alerts, setAlerts] = useState(null);
   const [backup, setBackup] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
-    api.get('/dashboard', { params: { from: day(ranges[range]), to: day(0) } }).then((r) => setD(r.data)).catch(() => setD(null));
-  }, [range]);
+    setLoadError('');
+    api.get('/dashboard', { params: { from: day(ranges[range]), to: day(0) } }).then((r) => setD(r.data)).catch((e) => { setD(null); setLoadError(errorText(e)); });
+  }, [range, tries]);
   useEffect(() => { if (can('system.manage')) api.get('/backups').then((r) => setBackup(r.data.status)).catch(() => {}); }, []);
   useEffect(() => { api.get('/alerts').then((r) => setAlerts(r.data)).catch(() => setAlerts(null)); }, []);
 
+  if (!d && loadError) {
+    return (
+      <div className="notice notice-bad max-w-xl space-y-2">
+        <p className="font-medium">The dashboard could not be loaded.</p>
+        <p>{loadError}</p>
+        <button type="button" className="btn-ghost" onClick={() => setTries((n) => n + 1)}>Try again</button>
+      </div>
+    );
+  }
   if (!d) return <p className="text-sm text-slate-500">Loading dashboard (requires an internet connection)...</p>;
+
+  // The server may be an older version than this screen (a new app, an API not yet updated): missing parts show as empty or a dash and never crash the page.
+  const profitChart = d.profit_chart ?? [];
+  const activity = d.activity ?? [];
+  const lowStock = d.low_stock ?? [];
+  const topProducts = d.top_products ?? [];
+  const recent = d.recent ?? [];
+  const dash = (v) => (v === undefined || v === null ? '-' : v);
 
   const compact = (v) => new Intl.NumberFormat('en-NG', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
   // Profit leads; the rest are grouped by what they tell you so the page can be read top to bottom.
   const breakdown = [['Net sales (after refunds)', naira(d.revenue)], ['Cost of goods', naira(d.cost_of_goods)], ['Gross profit', naira(d.gross_profit)], ['Expenses', naira(d.expenses)], ['Stock losses', naira(d.stock_losses)]];
   // Each figure gets one soft colour so the row can be scanned: teal = selling, sky = people and stock, amber = money given back.
   const metrics = [
-    ['Sales in period', d.sales_count, Receipt, 'teal'], ['Sales today', d.sales_today, ShoppingBag, 'teal'], ['Customers', d.customers, Users, 'sky'], ['Refunds', naira(d.refunds), Undo2, 'amber'],
+    ['Sales in period', d.sales_count, Receipt, 'teal'], ['Sales today', dash(d.sales_today), ShoppingBag, 'teal'], ['Customers', dash(d.customers), Users, 'sky'], ['Refunds', naira(d.refunds), Undo2, 'amber'],
     ['Discounts given', naira(d.discounts), Percent, 'amber'], ['Products on sale', d.products, Package, 'sky'], ['Units in stock', d.stock_units, Boxes, 'sky'], ['Stock value (at cost)', naira(d.stock_value), Coins, 'teal'],
   ];
   const chip = { teal: 'bg-teal-50 text-teal-700', sky: 'bg-sky-50 text-sky-700', amber: 'bg-amber-50 text-amber-700' };
@@ -64,9 +84,9 @@ export default function Dashboard() {
         <div className="min-w-0 p-5">
           <h2>Sales and profit by day</h2>
           <div className="relative mt-3 h-56">
-            {!d.profit_chart.some((c) => Number(c.net_sales) !== 0 || Number(c.net_profit) !== 0) && <p className="absolute inset-0 z-10 flex items-center justify-center text-sm text-slate-400">No sales in this period.</p>}
+            {!profitChart.some((c) => Number(c.net_sales) !== 0 || Number(c.net_profit) !== 0) && <p className="absolute inset-0 z-10 flex items-center justify-center text-sm text-slate-400">No sales in this period.</p>}
             <ResponsiveContainer>
-              <ComposedChart data={d.profit_chart.map((c) => ({ day: c.day, net_sales: Number(c.net_sales), gross_profit: Number(c.gross_profit), net_profit: Number(c.net_profit) }))} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
+              <ComposedChart data={profitChart.map((c) => ({ day: c.day, net_sales: Number(c.net_sales), gross_profit: Number(c.gross_profit), net_profit: Number(c.net_profit) }))} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
                 <defs><linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0d9488" stopOpacity={0.28} /><stop offset="100%" stopColor="#0f766e" stopOpacity={0} /></linearGradient></defs>
                 <CartesianGrid vertical={false} stroke="#eef0f3" />
                 <XAxis dataKey="day" fontSize={12} tickLine={false} axisLine={false} tick={{ fill: '#64748b' }} tickFormatter={(v) => String(v).slice(5)} minTickGap={24} />
@@ -118,12 +138,12 @@ export default function Dashboard() {
         </div>
       )}
       <div className="grid gap-4 md:grid-cols-3">
-        <List title="Low stock" rows={d.low_stock.map((p) => [p.name, `${p.quantity} left (min ${p.min_stock})`])} />
-        <List title="Top products" rows={d.top_products.map((p) => [p.name, `${p.qty} sold`])} />
-        <List title="Recent sales" rows={d.recent.map((s) => [`${s.receipt_no} (${s.user?.name})`, naira(s.total)])} />
+        <List title="Low stock" rows={lowStock.map((p) => [p.name, `${p.quantity} left (min ${p.min_stock})`])} />
+        <List title="Top products" rows={topProducts.map((p) => [p.name, `${p.qty} sold`])} />
+        <List title="Recent sales" rows={recent.map((s) => [`${s.receipt_no} (${s.user?.name})`, naira(s.total)])} />
       </div>
-      {d.activity.length > 0 && (
-        <List title="Recent staff activity" rows={d.activity.map((a) => [`${a.user?.name ?? 'System'}: ${words(a.action)}`, new Date(a.created_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })])} />
+      {activity.length > 0 && (
+        <List title="Recent staff activity" rows={activity.map((a) => [`${a.user?.name ?? 'System'}: ${words(a.action)}`, new Date(a.created_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })])} />
       )}
     </div>
   );
