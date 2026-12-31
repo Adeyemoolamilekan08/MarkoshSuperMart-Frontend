@@ -46,6 +46,9 @@ export default function ImportProducts({ onClose, onDone }) {
         total.created += r.created; total.skipped += r.skipped; total.errors.push(...r.errors);
       } catch (e) {
         show();
+        if (i === 0 && e.response?.status === 422 && /column/i.test(e.response?.data?.message || '')) {
+          show(); setError(errorText(e)); setBusy(false); setProgress(null); return;   // a heading problem, not a row problem
+        }
         setError(`Stopped at row ${i + 2}: ${errorText(e)}${total.created ? ` ${total.created} product(s) were imported before it stopped.` : ''} Upload the same file again to carry on: products already imported are skipped.`);
         if (total.created) onDone();
         setBusy(false); setProgress(null);
