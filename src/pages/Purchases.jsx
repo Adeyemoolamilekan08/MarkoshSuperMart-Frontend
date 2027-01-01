@@ -85,7 +85,7 @@ export default function Purchases() {
                   <option value="">Product</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
                 <input className="input w-16" type="number" min="1" value={l.qty} onChange={(e) => setLine(i, 'qty', e.target.value)} required />
-                <input className="input w-24" type="number" min="0" step="0.01" placeholder="Cost" value={l.unit_cost} onChange={(e) => setLine(i, 'unit_cost', e.target.value)} required />
+                <input className="input w-24" type="number" min="0" step="0.01" placeholder="Cost price" aria-label="Cost price" value={l.unit_cost} onChange={(e) => setLine(i, 'unit_cost', e.target.value)} required />
                 {form.items.length > 1 && <button type="button" onClick={() => setForm({ ...form, items: form.items.filter((_, n) => n !== i) })}><Trash2 size={14} /></button>}
               </div>
             ))}

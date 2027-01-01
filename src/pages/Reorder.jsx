@@ -50,7 +50,7 @@ export default function Reorder() {
             {r.suppliers.map((s) => <option key={s.supplier_id} value={s.supplier_id}>{s.supplier} · {naira(s.last_cost)}</option>)}
             {suppliers.filter((s) => s.is_active !== false && !r.suppliers.some((x) => x.supplier_id === s.id)).map((s) => <option key={s.id} value={s.id}>{s.name} (no price yet)</option>)}
           </select>)],
-        ['Unit cost', (r) => <input className="input w-24" type="number" min="0" step="0.01" value={pick[r.product_id]?.unit_cost ?? ''} onChange={(e) => set(r.product_id, 'unit_cost', e.target.value)} />],
+        ['Cost price', (r) => <input className="input w-24" type="number" min="0" step="0.01" value={pick[r.product_id]?.unit_cost ?? ''} onChange={(e) => set(r.product_id, 'unit_cost', e.target.value)} />],
       ]} />
     </div>
   );

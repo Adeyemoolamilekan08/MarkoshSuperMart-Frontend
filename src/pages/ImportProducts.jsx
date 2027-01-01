@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, Upload } from 'lucide-react';
-import { api, errorText } from '../api';
+import { api, errorText, getBranch, getUser } from '../api';
 import { Modal } from '../ui';
 import { records } from '../csv';
 
@@ -18,6 +18,9 @@ export default function ImportProducts({ onClose, onDone }) {
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const owner = !!getUser()?.all_branches;
+  const branchName = getBranch()?.name ?? 'this branch';
+  const [scope, setScope] = useState('branch'); // only the owner can choose; everyone else always imports for their own branch
 
   const template = () => {
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([sample], { type: 'text/csv' })), download: 'products-template.csv' });
@@ -41,6 +44,7 @@ export default function ImportProducts({ onClose, onDone }) {
       const body = new FormData();
       body.append('file', new Blob([[header, ...piece].join('\n') + '\n'], { type: 'text/csv' }), 'products.csv');
       body.append('row_offset', String(i));
+      body.append('scope', owner ? scope : 'branch');
       try {
         const { data: r } = await api.post('/products/import', body, { timeout: 120000 });
         total.created += r.created; total.skipped += r.skipped; total.errors.push(...r.errors);
@@ -64,6 +68,13 @@ export default function ImportProducts({ onClose, onDone }) {
     <Modal title="Import products from CSV" onClose={onClose}>
       <p className="text-sm text-slate-600">Make your list in Excel or Google Sheets and save it as <b>CSV</b>. A long list is sent in small batches, so thousands of products are fine. Required columns: sku, name, cost_price, selling_price. Optional: category, quantity, min_stock, unit. Products whose SKU already exists are skipped, not changed.</p>
       <button className="btn-ghost" onClick={template}><Download size={14} /> Download template</button>
+      {owner && (
+        <fieldset className="space-y-1.5 rounded-lg border border-slate-200 p-3 text-sm">
+          <legend className="px-1 text-xs font-medium text-slate-500">Who sells these products?</legend>
+          <label className="flex items-start gap-2"><input type="radio" name="scope" className="mt-1" checked={scope === 'branch'} onChange={() => setScope('branch')} /><span><b>Only {branchName}</b>. Other branches will not see them at all.</span></label>
+          <label className="flex items-start gap-2"><input type="radio" name="scope" className="mt-1" checked={scope === 'shared'} onChange={() => setScope('shared')} /><span><b>All branches</b>. Every branch lists them. The stock in this file goes to {branchName}.</span></label>
+        </fieldset>
+      )}
       <input className="input" type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files[0]); setResult(null); }} />
       {error && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
       {result && (
