@@ -36,6 +36,7 @@ export default function Login() {
       if (data.two_factor_required) { setChallenge(data.challenge); setCode(''); return; }
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
+      sessionStorage.setItem('signed_in', String(data.user.id));
       initBranch(data.user);
       await refreshProducts();
       navigate(data.user.permissions.includes('dashboard.view') ? '/' : '/pos');

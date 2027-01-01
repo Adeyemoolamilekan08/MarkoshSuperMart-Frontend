@@ -36,7 +36,10 @@ import Settings from './pages/Settings.jsx';
 // the server checks the same permission, and the same branch, on every request.
 const Guard = ({ permission, children }) => {
   const user = getUser();
-  if (!user || !localStorage.getItem('token')) return <Navigate to="/login" replace />;
+  // A new tab or window (for example a pasted link) must sign in again. Offline it is let through,
+  // so a till that is reopened without internet can still sell.
+  const signedInHere = sessionStorage.getItem('signed_in') === String(user?.id);
+  if (!user || !localStorage.getItem('token') || (!signedInHere && navigator.onLine)) return <Navigate to="/login" replace />;
   if (permission && !can(permission)) return <Navigate to="/pos" replace />;
   return children;
 };

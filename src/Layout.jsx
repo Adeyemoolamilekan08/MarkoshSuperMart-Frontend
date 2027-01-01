@@ -89,6 +89,7 @@ export default function Layout() {
     if (queued && !await confirmBox(`${queued} sale(s) have not synced yet or need attention. They will stay on this device and send when you sign in again with the same account. Log out anyway?`)) return;
     try { await api.post('/logout'); } catch { /* offline logout still clears the device */ }
     await db.products.clear(); // the product cache never outlives the session that loaded it
+    sessionStorage.clear();
     localStorage.clear();      // queued sales stay in IndexedDB, labelled with their own user and branch
     navigate('/login');
   };
